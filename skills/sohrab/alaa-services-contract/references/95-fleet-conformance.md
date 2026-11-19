@@ -690,3 +690,5 @@ Ask these in the next pass; each one blocked a conformance verdict above.
 - Whether any service emits a stable `meta` key set per error `code`. No repository holds a per-code error
   fixture, so rule #13 is unproven for every service rather than failed by any of them.
 - A full twelve-section survey of `notification` and `notif`. The second pass read their topology only.
+
+D68 adds the gateway denial class to the meta rule. Do not infer runtime adoption from contract registration.

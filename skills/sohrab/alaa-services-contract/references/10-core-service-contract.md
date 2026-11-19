@@ -128,8 +128,7 @@ write code against any of it.
 
 ### What belongs in `meta`
 
-Only machine-usable detail the client needs in order to act on this error. Four kinds, and each is named
-here so a producer does not invent a fifth spelling of one of them:
+Only machine-usable detail the client needs in order to act on this error. Use only the named kinds below:
 
 - **Field-level validation errors** under `meta.errors`: an object keyed by the request field name, whose
   values are arrays of message strings. This is the shape a form renderer binds to directly.
@@ -142,7 +141,14 @@ here so a producer does not invent a fifth spelling of one of them:
 - **The correlation identifier** under `meta.request_id`: the same value the response's `X-Request-Id`
   header carries. A support ticket quotes a response body far more often than it quotes a response header.
 
-A service that needs a fifth kind adds it to this list before emitting it, in the same change.
+- **The authorization denial class** under `meta.reason_class`: a closed string on gateway-rendered
+  request-time authorization denials. `PROFILE_LOCATION_CONTRADICTORY` means the authenticated caller's
+  own verified profile location is contradictory. `ACCESS_DENIED` covers lack of access and any absent,
+  invalid, or unknown reason. Unknown and forbidden objects share the same class. Retain the existing
+  HTTP status and `error.code`. Never expose raw decision reasons, policy details, or profile values.
+  See the response mapping in [Decision and enforcement](26-request-time-authorization-openfga/40-decision-and-enforcement.md).
+
+Register any new kind in this list before emitting it.
 
 ### What must never be in `meta`
 

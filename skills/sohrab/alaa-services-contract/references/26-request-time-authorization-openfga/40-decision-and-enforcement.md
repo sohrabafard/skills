@@ -14,6 +14,13 @@ These are the static wire mappings. Verify gateway executable configuration and 
 claiming deployed behavior. An unmapped malformed checker response remains denied; stop for the owner's
 public-code decision rather than invent a mapping.
 
+On a committed `403`, the sidecar sends `X-Authz-Denial-Reason-Class`. It sets the specific class
+only for `AUTHZ_LOCATION_CONTRADICTORY`. The gateway accepts that class only on `403` with a unique
+matching decision code and a unique class header. Otherwise the gateway emits the generic class.
+The gateway strips client-supplied copies and places the class only in [`error.meta.reason_class`](../10-core-service-contract.md#the-meta-content-rule).
+The header is never copied to the client or backend, and does not affect authorization.
+The full internal decision reason remains in operator telemetry.
+
 On allow the sidecar returns exactly these headers: `X-Authz-Decision-Id`,
 `X-Authz-Decision-Code`, `X-Authz-Model-Id`, `X-Authz-Model-Label`, `X-Authz-Allow-Reason`,
 `X-Authz-Allow-Modifiers`, and a base64url `X-Authz-Decision-Artifact`.

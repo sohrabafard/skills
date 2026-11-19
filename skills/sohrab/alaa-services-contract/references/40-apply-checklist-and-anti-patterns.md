@@ -118,7 +118,7 @@ When applying this skill to a service, finish by checking:
 - no payload field carries a private auto-increment identifier; user identity uses the canonical Auth UUIDv7
 - readiness `checks` is an object keyed by check name, not an array, and every item carries `status`,
   `required`, `code`, and `message`
-- `error.meta` carries only the four permitted kinds of detail, carries no exception text, SQL, internal
+- `error.meta` carries only the permitted kinds of detail, carries no exception text, SQL, internal
   identifier, secret, or extra PII, and one `code` always produces one `meta` key set
 - every field named `project_id` is a UUIDv7 string on the HTTP payload, the event envelope, the log field,
   and the cache key
