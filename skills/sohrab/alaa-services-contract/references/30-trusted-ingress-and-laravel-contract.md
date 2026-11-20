@@ -30,17 +30,30 @@ Use these exact header names unless a temporary migration is explicitly document
 - `X-Location-School`
 - `X-Admin-Scopes`
 
-This set is frozen, and the fleet already agrees on it. In the 2026-07-25 fleet survey the gateway projected
+The gateway also injects five token-derived headers, registered here by owner ruling of 2026-11-20. A service
+that needs one may read it:
+
+| Header | Token claim |
+|---|---|
+| `X-TOKEN-CLIENT-ID` | `aud` |
+| `X-TOKEN-ISSUED-AT` | `iat` |
+| `X-TOKEN-NOT-BEFORE` | `nbf` |
+| `X-TOKEN-EXPIRES-AT` | `exp` |
+| `X-USER-SCOPES` | `scopes` |
+
+The fleet agrees on the spellings. In the 2026-07-25 fleet survey the gateway projected
 `pid -> X-Project-Id`, `sub -> X-User-Id`, `prm -> X-Access`, `rol -> X-User-Roles`, `jti -> X-Access-Token-Id`,
 `m -> X-User-Mobile`, `fn`/`ln` -> the name headers, and the location claims to `X-Location-*`, and `comment`,
 `content`, `entitlement-api`, and the `alaa-go-chi` kit each read that same spelling. `X-Admin-Scopes` joined the
-set on 2026-11-14 by owner ruling; its adoption is recorded in `95-fleet-conformance.md`.
+set on 2026-11-14 by owner ruling; its adoption is recorded in `95-fleet-conformance.md`. The claim mapping is
+gateway `charts/gateway/values.yaml`.
 
-- The list is closed. A service reads no trusted identity header outside it, plus the correlation headers
-  owned by `20-operational-and-observability-contract.md`, the four step-up headers owned by
+- The set changes only through this file. A service reads no trusted identity header outside it, plus the
+  correlation headers owned by `20-operational-and-observability-contract.md`, the four step-up headers owned by
   `32-auth-totp-and-step-up-contract.md`, and the request-deadline header owned by
-  `22-failure-load-and-deprecation-contract.md`. Reading an undeclared header makes the gateway sanitize list
-  incomplete, and an unsanitized header is a spoofing surface.
+  `22-failure-load-and-deprecation-contract.md`. Every header in the set is sanitized at the edge and never
+  accepted from a client. Reading an undeclared header makes the gateway sanitize list incomplete, and an
+  unsanitized header is a spoofing surface.
 - Not every gateway-set header is an assertion a service may act on. Three of the four step-up headers state
   a verified fact; the fourth, `X-TOTP-PROOF-REJECTED`, is advisory and may change only a message, never an
   allow or deny decision. That file carries the distinction and the enumerated values, so read it rather

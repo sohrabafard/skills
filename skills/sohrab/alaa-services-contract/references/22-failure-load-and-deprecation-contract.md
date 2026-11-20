@@ -130,11 +130,15 @@ reason in its own repository docs.
 |---|---|---|---|
 | Backend -> backend internal HTTP | `1000 ms` | `3000 ms` | per the retry budget below |
 | Backend -> `auth` trusted identity API | `1000 ms` | `2000 ms` | per the retry budget below |
-| Gateway -> `authz-sidecar` / `entitlement-spoa` `HEAD /internal/authz/check` | `200 ms` | `200 ms` | none |
-| `authz-sidecar` -> OpenFGA `check` | `200 ms` | `500 ms` | none |
+| Gateway -> `authz-sidecar` / `entitlement-spoa` `HEAD /internal/authz/check` | `500 ms` | `1500 ms` | none |
+| `authz-sidecar` -> OpenFGA `check` | within the total | `2000 ms` | none |
 | Service -> RabbitMQ publish, waiting for the broker acknowledgement | `1000 ms` | `5000 ms` | per the retry budget below |
 | Service -> one `/api/ready` dependency probe | `500 ms` | `2000 ms` | none |
 | Service -> Redis, single command | `1000 ms` | `1000 ms` | none |
+
+The two authorization hops are deploy-tuned defaults, not load-tested constants. The gateway hop is the chart
+value `authzSidecar.timeouts.connectSeconds` and `serverSeconds` (gateway `charts/gateway/values.yaml`); the
+sidecar's OpenFGA deadline is `AUTHZ_SIDECAR_OPENFGA_TIMEOUT`. Deploy sets them per environment.
 
 Two hops carry no retry deliberately. The gateway authorization hop is on the critical path of every
 protected request and already fails closed with `503 AUTHZ_SERVICE_UNAVAILABLE`, so a retry there
@@ -257,12 +261,15 @@ resource and one service's burst becomes every service's outage.
 
 - Ala defaults per application container: `10` maximum connections for a Laravel or PHP-FPM/Octane app
   container, and `25` maximum open plus `25` maximum idle for a Go service.
+- The pool is env-controlled per consumer and set at deploy with no rebuild. For a Go service on the
+  `alaa-go-chi` kit the keys are `PG_MAX_CONNS` and `PG_ACQUIRE_TIMEOUT`; the defaults here are deliberately
+  generous so deploy can lower them to fit the target database.
 - Go services also set `ConnMaxLifetime` to `30m` and `ConnMaxIdleTime` to `5m` so a rolling infra change
   drains old connections instead of holding them.
 - Across a whole service, `replicas * max_connections_per_container`, summed over every VM or host that runs
   it, must stay at or below `60%` of the target Postgres `max_connections`. When a scale-up would breach that ceiling, lower the per-container
   maximum in the same change instead of raising replicas alone.
-- A request waits at most `10000 ms` (10 seconds) to acquire a pooled connection, capped by its remaining
+- By default a request waits at most `10000 ms` (10 seconds) to acquire a pooled connection, capped by its remaining
   request deadline. On timeout it fails with `503`, code
   `DEPENDENCY_UNAVAILABLE`, and event `dependency.unavailable`. An unbounded acquire wait converts a slow
   database into an exhausted worker pool.

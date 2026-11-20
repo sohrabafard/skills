@@ -146,7 +146,7 @@ Side flows:
 
 Rules:
 - frontend clients call documented gateway-facing routes, not service-local routes discovered from backend repos
-- frontend clients must never generate or rely on trusted internal headers such as `X-Project-Id`, `X-User-Id`, `X-Access`, `X-Access-Token-Id`, `X-User-Roles`, `X-Admin-Scopes`, `X-User-Mobile`, `X-User-Fname`, `X-User-Lname`, or `X-Location-*`
+- frontend clients must never generate or rely on a trusted internal header. `30-trusted-ingress-and-laravel-contract.md` owns the list, for example `X-Project-Id`, `X-User-Id`, `X-Access`, `X-Access-Token-Id`, `X-User-Roles`, `X-Admin-Scopes`, `X-User-Mobile`, `X-User-Fname`, `X-User-Lname`, `X-Location-*`, `X-TOKEN-*` and `X-USER-SCOPES`
 - trusted headers belong to the gateway-to-service contract, not the public client contract
 - if a route is operational, frontend clients must not treat it as product behavior
 - if a route previously depended on the retired profile blob, move that client integration to the public auth or profile APIs instead of reviving `X-Profile`
@@ -407,19 +407,17 @@ non-conforming even though its documentation is correct.
 ## Edge TLS termination and internal HTTP
 
 Decision:
-- Public TLS terminates only at a dedicated platform SSL handler that is
-  upstream of the `gateway` service (for example, Cloudflare, ArvanCloud, or
-  an equivalent edge node). This is the default (`ingressTls.mode: edge`). The `gateway` carries one optional
-  direct TLS listener on `:8443`, off unless `GATEWAY_TLS_ENABLED` is exactly `true`
-  (`gateway: charts/gateway/values.yaml`, `docs/route-set/25-tls-cipher-policy.md`); it is a deploy choice for
-  an edge that cannot terminate TLS, not a second default.
-- The SSL handler forwards HTTP to `gateway`; `gateway` and all services
-  communicate over HTTP inside the trusted private zone. No service adds a TLS
-  listener, certificate, or TLS-termination sidecar.
-- Direct public access to `gateway` and service origins must remain blocked;
-  the separate SSL handler is the public ingress boundary. Any future TLS
-  change belongs there and must not require `gateway` or internal services to
-  change their HTTP endpoints.
+- By default public TLS terminates at a dedicated platform SSL handler upstream of the `gateway` service (for
+  example Cloudflare, ArvanCloud, or an equivalent edge node): `ingressTls.mode: edge`. That handler forwards HTTP
+  to `gateway` and is the public ingress boundary.
+- The `gateway` can terminate TLS itself. One variable switches it: its direct listener on `:8443` is on only when
+  `GATEWAY_TLS_ENABLED` is exactly `true` (`gateway: charts/gateway/values.yaml`,
+  `docs/route-set/25-tls-cipher-policy.md`). Deploy chooses per environment; with it on, `gateway` is the public
+  ingress boundary.
+- Behind that boundary `gateway` and all services communicate over HTTP inside the trusted private zone. No
+  backend service adds a TLS listener, certificate, or TLS-termination sidecar.
+- Direct public access to service origins must remain blocked, and so must direct access to `gateway` while an
+  upstream handler terminates TLS.
 - A private network is a network boundary, not cryptographic service
   authentication. Preserve the contract's spoofing defenses and trusted-header
   sanitization on every ingress path.

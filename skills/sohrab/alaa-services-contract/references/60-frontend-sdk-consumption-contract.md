@@ -31,16 +31,17 @@ The `@alaa/*` SDK is layered, and each layer has one job:
 - `@alaa/sdk-vue` — the Vue adapter. Composables (`useAlaaSdk`) and Vue-shaped glue over the aggregate. This is the
   app's entry inside Vue components/composables.
 
-## The single consumption rule
+## The consumption rule
 
-- Frontend/host code imports the SDK **only** through `@alaa/sdk` (factory + types) and `@alaa/sdk-vue` (Vue
-  composables). Nothing else.
-- Do **not** import `@alaa/sdk-core` or a domain SDK (`@alaa/sdk-auth`, etc.) directly from app/host code. Core is
-  infrastructure the aggregate composes; importing it from the app skips the curated public surface and couples the app
-  to an internal package (a dependency-inversion violation).
-- If the app needs something that only lives on core or a domain SDK, the fix is to **expose it on the `@alaa/sdk`
-  aggregate's public exports**, then import it from `@alaa/sdk` — not to reach into core from the app. Treat widening
-  the aggregate surface as the sanctioned path, and pair it with `$alaa-mono-package`.
+- App and host code imports any `@alaa/*` SDK only through that package's public entry or a documented subpath (for
+  example `@alaa/sdk-auth/admin`). `@alaa/sdk-core` and the domain SDKs are valid import targets.
+- Never import a package's internals: not `@alaa/<pkg>/src/...`, not a file inside its `dist`, not a sibling package's
+  `src/*`. Internal layout changes without notice; the public entry is the stable target.
+- `@alaa/sdk` is the composition root. It assembles core and the domain clients into one instance, and the app
+  creates that instance there and nowhere else. Importing a type, constant or helper from a domain SDK does not
+  permit building a second client beside it.
+- When the app needs something no public entry exports, add it to the owning package's public surface, paired with
+  `$alaa-mono-package`. Never reach into internals to get it.
 - The aggregate's public surface today includes `createAlaaSdk`, `createAlaaSdkFromCore`, `isAlaaSdkError`, the gateway
   prefix/service-name defaults, the version matrix, the UI capability surface (`PERMISSIONS`,
   `decodeUnverifiedUiAuthorization`, and the `PermissionKey` / `UnverifiedUiAuthorization` types), and the public types.
@@ -187,11 +188,11 @@ stored token, and the decoder does not verify it.
 
 ## Anti-patterns (do not do these)
 
-- **Reaching into core to re-own an SDK concern.** Importing `@alaa/sdk-core` (or a domain SDK) into the app to add a
-  redundant guard — for example re-checking the forbidden trusted-header deny-list in the app's own `fetch` wrapper.
-  The SDK transport already rejects forbidden caller headers fail-closed, and the app wrapper only ever *adds*
-  `X-Request-Id` / `traceparent`, so the second check guards a hypothetical while leaking the layering. Correct: trust
-  the SDK boundary; if you genuinely need the helper, expose it on `@alaa/sdk` first.
+- **Re-owning an SDK concern in the app.** Adding a redundant guard, for example re-checking the forbidden
+  trusted-header deny-list in the app's own `fetch` wrapper. The SDK transport already rejects forbidden caller
+  headers fail-closed, and the app wrapper only ever *adds* `X-Request-Id` / `traceparent`, so the second check guards
+  a hypothetical. Correct: trust the SDK boundary.
+- Building a second SDK client or core instance in the app beside the one `@alaa/sdk` assembles.
 - Re-implementing token refresh, a refresh queue, or token persistence in the app.
 - Hand-rolling a token decoder in app code, or branching on token claims for anything that must be correct. The only
   sanctioned read is the SDK's unverified UI-hint decoder, and its output may never gate a security decision.
@@ -207,8 +208,8 @@ stored token, and the decoder does not verify it.
 
 ## Apply checklist
 
-- App SDK imports come only from `@alaa/sdk` and `@alaa/sdk-vue`.
-- No app import of `@alaa/sdk-core` or a domain SDK; no app re-implementation of trust/refresh/error ownership.
+- App SDK imports use a package's public entry or a documented subpath; none reaches into `src` or `dist` internals.
+- One SDK instance, assembled by `@alaa/sdk`; no app re-implementation of trust/refresh/error ownership.
 - Outbound client headers are limited to `Authorization: Bearer`, `X-Request-Id`, `traceparent`, plus the
   SDK-attached `X-TOTP-Proof` on a step-up retry.
 - No token in cookie/SSR HTML/SSR state; token treated as opaque except for the SDK's unverified UI-hint decode, whose
