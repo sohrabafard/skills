@@ -657,6 +657,17 @@ unconfirmed until implemented, and no Go file in the repository declares a queue
    items are therefore the cheapest place to fix `notif`'s conformance, and fixing them in `notif` instead
    leaves the next kit-built service non-conforming again.
 
+## Grantable capabilities (observed 2026-11-20)
+
+Source reading only. The rule is owned by [Add a grantable capability](26-request-time-authorization-openfga/65-add-a-grant-capability.md).
+
+| Component | State | Evidence |
+|---|---|---|
+| `authz-openfga` | Conforms. `grant_preview` and the viewing relations exist on `project`, `course`, `set` and `content`, with inheritance from the parent and from `project`; preview has no deny relation. | `authz-openfga: platform/openfga/model.fga` |
+| `entitlement-api` | Does not conform yet. A grant has only `allow` and `deny`, expanded to a fixed viewing bundle per object type; no entry writes `grant_preview`; the object type `project` is not accepted; no registry exists. Tracked as Beads `alaa-xma3u`. | `entitlement-api: internal/domain/grants/types.go`, `internal/projection/rulekey.go`, `internal/domain/grants/validation.go` |
+| `authz-sidecar`, `gateway` | Conform. The course and set pages check `can_preview`; watching checks `can_view`. | `authz-sidecar: docs/authz-sidecar-contract/10-route-matrix.md` |
+| `client`, `wa` | Not started. Neither distinguishes a preview grant from a viewing grant. They follow the `entitlement-api` change. | Beads `alaa-xma3u` |
+
 ## What the surveys could not determine
 
 Ask these in the next pass; each one blocked a conformance verdict above.

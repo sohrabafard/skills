@@ -63,6 +63,10 @@ Before changing a model or store pin, read [Permission mapping and pins](./26-re
 
 When adding a protected route, follow [Add a protected route](./26-request-time-authorization-openfga/60-add-a-protected-route.md) for the cross-repository order and validation steps.
 
+## Adding a grantable capability
+
+When a new kind of access must become grantable, or a grant's effect changes, follow [Add a grantable capability](./26-request-time-authorization-openfga/65-add-a-grant-capability.md) for the capability and effect vocabulary, the repository that owns each part, and the order.
+
 ## Debugging an authz decision
 
 When diagnosing an authz decision, read [Debugging and source owners](./26-request-time-authorization-openfga/70-debugging-and-source-owners.md) for hop-ordered diagnosis and source ownership.
