@@ -58,7 +58,8 @@ Options are `--services=`, `--catalog=`, `--generated=`, each a **repository-rel
 
 `import` is not a read-only discovery step: it rewrites `catalog/permissions.json`. Any entry whose `owner_repo` is
 `auth` is **replaced wholesale** by a row rebuilt from the auth seed, and that rebuild hardcodes `status: active`, a
-single generated target, and empty `aliases` and `legacy_keys`. So running `import` after hand-editing an auth-owned
+single generated target, and empty `aliases` and `legacy_keys`. Only `requires_admin_scope` is carried over from the
+replaced entry. So running `import` after hand-editing an auth-owned
 entry silently reverts the edit — including a deprecation, a note, and the `legacy_keys` a rename depends on.
 
 The project's own `RUN_BOOK.md` leads its standard loop with `import` for every change, so following the runbook

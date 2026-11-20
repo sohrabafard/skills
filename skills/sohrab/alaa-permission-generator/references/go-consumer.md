@@ -35,8 +35,9 @@ func DecodePermissionSet(
 ```
 
 Do not implement it. `assets/permission-bitmap/permission_bitmap.go` is that file, carrying exactly these signatures so
-the generated `Decode` compiles against it unchanged; copy it into the package and change only the package clause. The
-shipped Go consumer predates it and hand-writes its own, which is the duplication `SKILL.md` now forbids.
+the generated `Decode` compiles against it unchanged; copy it into the package and change only the package clause. wa-api
+and authz-sidecar carry it unchanged. tusd, entitlement-api and news still hand-write their own decoder, which is the
+duplication `SKILL.md` forbids.
 
 ## Integration rules
 

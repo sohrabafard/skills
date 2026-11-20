@@ -28,11 +28,12 @@ seed row, a `config/permissions.php`, a `permissions_gen.go`, or a `permission-c
 map is the outcome every other rule here exists to prevent. "catalog root not found, need the path" is the correct
 report.
 
-**Second stop, the most common false alarm.** Read `source_root` from the resolved catalog's
-`catalog/services.json`. Commands that read an owner's source file resolve
-`<source_root>/<owner_repo>/<source_path>`. With the sibling repositories absent from that path, those commands exit
-`2` with `Configured source file not found: <path>`. That is a missing checkout, not a broken tool. Report which
-repositories are missing at which path, and stop. Do not edit `source_root` to route around it.
+**Second stop, the most common false alarm.** The source root is the optional `source_root` key of the resolved
+catalog's `catalog/services.json`; when the key is absent, as it is today, it is the parent directory of the catalog
+repository. Commands that read an owner's source file resolve `<source_root>/<owner_repo>/<source_path>`. With the
+sibling repositories absent from that path, those commands exit `2` with `Configured source file not found: <path>`.
+That is a missing checkout, not a broken tool. Report which repositories are missing at which path, and stop. Do not
+add or edit `source_root` to route around it.
 
 ## Authorization default
 

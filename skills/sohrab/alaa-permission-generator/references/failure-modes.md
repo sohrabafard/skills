@@ -7,11 +7,11 @@ context payload and the exact command that produced it.
 
 ## Exit `2` — `Configured source file not found: <path>`
 
-The `source_root` in `catalog/services.json` is absolute and the sibling repository is not there, or an owner's
-`source_path` is wrong. **Retry:** confirm the repository exists at `<source_root>/<owner_repo>/` and that
+The source root (the optional `source_root` in `catalog/services.json`, else the parent directory of the catalog
+repository) does not hold the sibling repository, or an owner's `source_path` is wrong. **Retry:** confirm the repository exists at `<source_root>/<owner_repo>/` and that
 `source_path` names a committed file. For a `go_service_permission_map` owner the file may legitimately be absent and
 the importer skips it, so this error on a Go owner means the shape is wrong, not the file. **Escalate:** name the
-missing repository and the resolved path. Never edit `source_root` and never delete the service definition to make the
+missing repository and the resolved path. Never add or edit `source_root` and never delete the service definition to make the
 command pass.
 
 ## Exit `2` — an emitter refusal

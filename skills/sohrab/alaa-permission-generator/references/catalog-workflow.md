@@ -16,8 +16,10 @@
 ## Permission entry
 
 Every entry carries `bitmap_id`, `bit_index`, `permission_key`, `service_key`, `description`, `status`, `aliases`,
-`legacy_keys`, `owner_repo`, `generated_targets`, `source_refs`, `notes`, and `display_name`. `bitmap_id`, `bit_index`,
-`permission_key`, `service_key`, `status`, and `owner_repo` are read without a default and must be present.
+`legacy_keys`, `owner_repo`, `generated_targets`, `source_refs`, `notes`, `display_name`, and the optional boolean
+`requires_admin_scope` (absent means `false`; a non-boolean value fails the catalog load). `bitmap_id`, `bit_index`,
+`permission_key`, `service_key`, `status`, and `owner_repo` are read without a default and must be present. The
+catalog's `docs/permission-catalog-governance.md` owns what `requires_admin_scope` means and what auth refuses on it.
 
 Hard limits, each enforced by a refusal that exits `2`:
 

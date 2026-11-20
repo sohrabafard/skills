@@ -18,9 +18,9 @@ the file — see `references/lifecycle.md`.
 
 ## Integration rules
 
-1. Decode the trusted header in the repository's established trusted-context middleware, which is
-   `ResolveUserMiddleware` in every Alaa Laravel service. If the repository has no such middleware, stop and ask rather
-   than decoding in a controller, a policy, or a service class.
+1. Decode the trusted header in the repository's established trusted-context boundary: `ResolveUserMiddleware` in
+   content and comment-service, the `auth:trusted_gateway` guard in auth. If the repository has neither, stop and ask
+   rather than decoding in a controller, a policy, or a service class.
 2. Read the committed generated config. Never call auth or the catalog during a request.
 3. Authorize controllers and routes by the canonical generated permission name, read from the config. No numeric literal
    and no string literal of a permission name appears anywhere else in the service.
