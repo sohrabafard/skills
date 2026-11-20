@@ -41,6 +41,10 @@ Custom compact claims are `m`, `prm`, `rol`, `prv`, `av`, `pid`, `loc`, `fn`, `l
 | `loc.sc` | school | `X-Location-School` |
 | `asc` | admin report scopes | `X-Admin-Scopes` |
 
+The five token-metadata headers (`X-TOKEN-CLIENT-ID`, `X-TOKEN-ISSUED-AT`, `X-TOKEN-NOT-BEFORE`,
+`X-TOKEN-EXPIRES-AT`, `X-USER-SCOPES`) are registered trusted headers: any service that needs one may read
+it (owner ruling, 2026-11-20). They inform; `X-Access` still decides authorization.
+
 `asc` is a JSON array of at most 32 entries. The entry `{}` covers the whole project. Every other entry
 is a chain that starts at `o` and continues through `sr`, `b` and `sh` as a contiguous prefix. Only a
 chain that reaches `sh` may add exactly one of `br` or `sc`. Every id is a positive integer. The gateway
@@ -154,7 +158,7 @@ repositories is how `0` ends up saved as a real school id.
   backend service that reads trusted headers never encode or decode Crockford.
 - `NEEDS_CONFIRMATION`: the gateway Lua also encodes the project and resource
   segments when it builds `X-Authz-Canonical-Object-Id`
-  (`<gateway>/haproxy/lua/authz-sidecar.lua:742-757`, verified 2026-11-11). The
+  (`<gateway>/haproxy/lua/authz-sidecar.lua`, `build_canonical_object`; re-read 2026-11-20). The
   sidecar re-encodes `X-Project-Id` and refuses a mismatching segment. The owner
   stated on 2026-11-11 that only the sidecar converts.
 - Each id's form in every layer, and every encoder, is owned by

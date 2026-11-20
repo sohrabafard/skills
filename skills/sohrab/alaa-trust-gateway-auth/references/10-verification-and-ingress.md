@@ -14,11 +14,20 @@ The gateway (HAProxy) applies these checks in this order:
    after, because an allow-list applied after the algorithm has already been used
    to select a verifier does not prevent algorithm confusion.
 3. The signature is valid for the mounted public key.
-4. The token has a usable `exp`.
-5. The token is not expired, within the configured clock skew.
-6. The token is not before `nbf`, within the configured clock skew.
-7. Every required claim is present.
-8. Issuer and audience checks run when configured.
+4. The token is not a TOTP step-up proof. A proof sent as the bearer is refused,
+   whatever else it carries.
+5. The token has a usable `exp`.
+6. The token is not expired, within the configured clock skew.
+7. The token is not before `nbf`, within the configured clock skew.
+8. The issuer is allowed, when an issuer list is configured.
+9. The audience is allowed, when an audience list is configured.
+10. Every required claim is present.
+11. `sub` is an exact lowercase hyphenated UUIDv7 string.
+12. `rol`, when present, is a canonical bounded JSON array.
+
+Each failing step answers `401` with its own code; `references/50-deny-codes.md`
+("Gateway wire codes") lists them. Order read on 2026-11-20 in gateway
+`<repo>/charts/gateway/templates/configmap.yaml` and `<repo>/docs/error-code-registry.md`.
 
 Deployment values observed in the current render: allowed algorithm `RS256`, clock
 skew 30 seconds, required claims `pid` and `sub`. Issuer and audience validation
@@ -54,7 +63,8 @@ a public route is a direct channel for a client to hand a backend a chosen
 The delete list covers the whole trusted-header set — the identity, token-metadata,
 name and location headers, `X-User-Roles`, `X-Admin-Scopes`, and the backend-only `X-TOTP-*`
 names — plus a wildcard sweep of `x-location-*`, `x-authz-*` and `x-totp-*`, which
-spares only the public proof carrier `X-TOTP-Proof`. The authoritative list of
+spares only the public proof carrier `X-TOTP-Proof`. It also covers the
+gateway-originated `X-Request-Deadline-Ms`. The authoritative list of
 names lives with the gateway configuration; the frozen contract-level set is owned
 by `alaa-services-contract` `references/30-trusted-ingress-and-laravel-contract.md`.
 
@@ -139,8 +149,10 @@ well.
 
 ### The dropped-bearer marker
 
-Owner ruling, 2026-11-14. Read its shipping status in `alaa-services-contract references/95-fleet-conformance.md`
-before you describe it as live.
+Owner ruling, 2026-11-14. Committed on gateway local main (`6a93d24`,
+`<repo>/charts/gateway/templates/configmap.yaml`, the `http-after-response` rules on
+`txn.jwt_optional`); deployment is not confirmed here. Read its status in
+`alaa-services-contract references/95-fleet-conformance.md` before you describe it as live.
 
 - The gateway sets the marker on a public-path response only when it dropped a
   presented bearer.

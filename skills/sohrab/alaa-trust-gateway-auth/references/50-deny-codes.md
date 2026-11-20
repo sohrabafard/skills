@@ -28,8 +28,9 @@ name such as `X-User-Mobile`, a purpose string.
 
 ## Canonical codes
 
-The gateway returns its token codes, `AUTH_MISSING_TOKEN` through
-`AUTH_MISSING_REQUIRED_CLAIM`, on a protected route only. On a public path a missing
+The token rows, `AUTH_MISSING_TOKEN` through `AUTH_MISSING_REQUIRED_CLAIM`, are the
+canonical service-side names. The gateway itself answers with the wire codes under
+"Gateway wire codes" below, on a protected route only. On a public path a missing
 or failing bearer is not a deny; `references/10-verification-and-ingress.md` ("A
 public path takes an optional bearer") owns that case.
 
@@ -75,23 +76,39 @@ Those owner rows are not redefined here. `AUTH_CONTEXT_MISSING` in the sidecar's
 decision table is scoped to that hop's missing trusted context; it does not override the downstream
 service policy above or its compatibility procedure below.
 
-## Translating gateway error names
+## Gateway wire codes
 
-The gateway emits lower-level names. A service that logs or surfaces the same
-problem in its own contract translates them:
+What the gateway returns today on a protected route, in verification order. Every row
+is `401`; the body's `code` and the log's `code` field carry the wire code, and the
+log's `jwt_err_type` carries the log name. Read on 2026-11-20 in gateway
+`<repo>/docs/error-code-registry.md`, which owns the list, and
+`<repo>/charts/gateway/templates/configmap.yaml`. A service that logs or surfaces
+the same class in its own contract uses the canonical code in the last column.
 
-| Gateway name | Canonical code |
-|---|---|
-| `missing_token` | `AUTH_MISSING_TOKEN` |
-| `disallowed_alg` | `AUTH_DISALLOWED_ALG` |
-| `invalid_signature` | `AUTH_INVALID_SIGNATURE` |
-| `verify_error` | `AUTH_INVALID_TOKEN` |
-| `missing_exp` | `AUTH_INVALID_TOKEN` |
-| `expired` | `AUTH_TOKEN_EXPIRED` |
-| `not_yet_valid` | `AUTH_TOKEN_NOT_YET_VALID` |
-| `bad_issuer` | `AUTH_BAD_ISSUER` |
-| `bad_audience` | `AUTH_BAD_AUDIENCE` |
-| `missing_claim_<claim>` | `AUTH_MISSING_REQUIRED_CLAIM` |
+| Gateway log name | Gateway wire code | Canonical code |
+|---|---|---|
+| `missing_token` | `MISSING_TOKEN` | `AUTH_MISSING_TOKEN` |
+| `disallowed_alg` | `DISALLOWED_ALG` | `AUTH_DISALLOWED_ALG` |
+| `invalid_signature` | `INVALID_SIGNATURE` | `AUTH_INVALID_SIGNATURE` |
+| `verify_error` | `VERIFY_ERROR` | `AUTH_INVALID_TOKEN` |
+| `invalid_token_type` (a TOTP step-up proof sent as the bearer) | `INVALID_TOKEN_TYPE` | `AUTH_INVALID_TOKEN` |
+| `missing_exp` | `MISSING_EXP` | `AUTH_INVALID_TOKEN` |
+| `expired` | `EXPIRED` | `AUTH_TOKEN_EXPIRED` |
+| `not_yet_valid` | `NOT_YET_VALID` | `AUTH_TOKEN_NOT_YET_VALID` |
+| `bad_issuer` | `BAD_ISSUER` | `AUTH_BAD_ISSUER` |
+| `bad_audience` | `BAD_AUDIENCE` | `AUTH_BAD_AUDIENCE` |
+| `missing_claim_<claim>` | `MISSING_CLAIM_<CLAIM>` (`MISSING_CLAIM_PID`, `MISSING_CLAIM_SUB`); `meta.claim` names it | `AUTH_MISSING_REQUIRED_CLAIM` |
+| `invalid_claim_sub` (a present `sub` that is not an exact lowercase hyphenated UUIDv7) | `AUTH_INVALID_TOKEN`; `meta.claim` is `sub` | `AUTH_INVALID_TOKEN` |
+| `invalid_role_claim` (a present `rol` that is not a canonical bounded JSON array) | `INVALID_ROLE_CLAIM` | `AUTH_INVALID_TOKEN` |
+
+`INVALID_TOKEN_TYPE` and `INVALID_ROLE_CLAIM` map to `AUTH_INVALID_TOKEN` under that
+row's definition: no narrower canonical code exists for them.
+
+A request-time authorization `403` also carries a closed denial reason class in
+`error.meta.reason_class`. `alaa-services-contract`
+`references/26-request-time-authorization-openfga/40-decision-and-enforcement.md` owns the
+classes and the sidecar header they come from; `references/10-core-service-contract.md`
+owns the `meta` rule.
 
 The gateway also records a `totp_proof_status` field — `validated`,
 `invalid_signature`, `expired`, `context_mismatch` and similar — for SOC visibility.

@@ -138,9 +138,9 @@ fail-open licence written as a temporary one. The correct form has an external
 referent: the absence is bounded by the access-token lifetime, so the last token
 issued before `rol` shipped expires at most one access-token lifetime after that
 deployment, and after that instant a request without `rol` is an anomaly rather
-than a legacy case. The observable that closes this case is the gateway metric
-for tokens verified without `rol` reaching zero and staying there across a full
-token lifetime. Until it does, roles decide nothing.
+than a legacy case. The observable that closes this case is the gateway access
+log: no verified request with `role_claim_status` `absent` across a full token
+lifetime. The gateway exposes no metric for it. Until it does, roles decide nothing.
 
 **Authorization never rests on `X-User-Roles` in the first place.** See the
 absolute in `SKILL.md`: an authorization decision behind the gateway is taken
@@ -223,9 +223,10 @@ other value the service handed out earlier comes back, decodes successfully, and
 yields a project id, actor id, filter scope or sort scope that does not match the
 trusted request context.
 
-**Decision.** Deny. Decoding successfully is not evidence of anything: the values
-in this platform are unsigned base64 JSON, so a caller can edit any field and
-re-encode. See the policy stated in `SKILL.md`; this case is where it is enforced.
+**Decision.** Deny. Decoding successfully is not evidence of anything: an unsigned
+value is base64 JSON, so a caller can edit any field and re-encode. A sealed value
+(WA's Members cursor, wa `<repo>/docs/DECISIONS.md` decision 56) resists editing but
+is still replayable across contexts, so the comparison applies to it as well. See the policy stated in `SKILL.md`; this case is where it is enforced.
 
 **Response.** `403` with `TENANT_CONTEXT_INVALID` when the mismatch is on the
 tenant boundary, and `400` with the service's own invalid-cursor code otherwise.
@@ -248,16 +249,14 @@ verification, trusted-header verification, or step-up enforcement.
 explicitly local or test, with no recorded decision beside it naming the
 compensating control, the verifier and the date, is a `/alaa-security-review` trigger and blocks the change.
 
-**Unverified, and stated as unverified.** `alaa-go-chi-development`
-`references/12-kit-capability-map.md:191` names a kit key `BYPASS_GATEWAY_PROOF`
-and describes it as defaulting to true. A case-insensitive search of the gateway
-repository's charts, HAProxy assets and documentation on 2026-07-27 returned no
-occurrence of that name, and neither did the auth repository. Whether the key
-exists on the kit side was not confirmed this session. Treat it as a kit-side
-claim to verify against kit source before acting on it, and do not restate it
-here as a platform default in either direction. The two switches that were
-confirmed are `totpProof.enabled`, true in every render inspected, and
-`AUTH_TOTP_ENABLED`, false by default.
+**`BYPASS_GATEWAY_PROOF` is a Go-kit key.** `alaa-go-chi` owns it
+(`<repo>/configkit/gateway_proof.go`, `<repo>/.env.example`): default `true`, which
+skips gateway-proof verification and relies on gateway-only network reachability;
+`false` requires a proof header name and secret at boot. The gateway and auth
+repositories do not carry it. `/alaa-go-chi-development` owns the key; this case
+only decides whether a truthy value in a deployed environment has its recorded
+compensating control. The other confirmed switches are `totpProof.enabled`, true in
+every render inspected, and `AUTH_TOTP_ENABLED`, false by default.
 
 **Test.** `scripts/trust_boundary_check.py --env-root <dir>` audits every
 environment file under a path and exits 1 on an undocumented truthy bypass.
@@ -269,7 +268,7 @@ environment file under a path and exits 1 on an undocumented truthy bypass.
 **Symptom.** Logout, revoke-all and the admin TOTP reset only set `revoked` flags in
 auth's database (auth `app/Repositories/Auth/DatabaseTokenSessionRepository.php`).
 The gateway verifies the JWT without a revocation lookup, so the revoked access
-token passes it until `ACCESS_TOKEN_TTL_MINUTES` ends (auth `config/auth.php:46`,
+token passes it until `ACCESS_TOKEN_TTL_MINUTES` ends (auth `config/auth.php:50`,
 default 15). The value is env-controlled: the owner may lower it to 1 minute in
 production or raise it under load.
 
@@ -277,7 +276,7 @@ production or raise it under load.
 auth denies unless its own database shows the token live. Middleware
 `reject_revoked_access_token` (auth `app/Http/Middleware/RejectRevokedAccessToken.php`)
 reads `X-Access-Token-Id`, which the gateway sets from the verified `jti` after
-deleting any client copy (gateway `snapshots/alaa-service.haproxy.cfg:226`, `:920`),
+deleting any client copy (gateway `snapshots/alaa-service.haproxy.cfg:304`, `:1152`),
 and runs one primary-key lookup on auth's own database (auth
 `app/Repositories/Auth/DatabaseAccessTokenSessionLookup.php`). It makes no
 inter-service call and shortens the window only on those routes; elsewhere case 5
@@ -301,7 +300,7 @@ expired and another user's token id (auth `tests/Feature/RevokedAccessTokenGuard
 
 **Symptom.** TOTP enroll or confirm arrives on a session whose SMS-OTP login is older
 than `AUTH_TOTP_ENROLL_FRESH_LOGIN_SECONDS` (default 600, clamped to 60..86400; auth
-`config/auth.php:120`), or whose login time cannot be read.
+`config/auth.php:137`), or whose login time cannot be read.
 
 **Decision.** Deny, because a stolen access token could otherwise bind the thief's
 authenticator to an account that has none, and `409 TOTP_ALREADY_ENABLED` would then

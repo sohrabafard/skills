@@ -93,6 +93,18 @@ class FrontendDeleteCoverage(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("x-forwarded-host is injected", result.stdout)
 
+    def test_backend_host_rewrite_is_not_an_injected_trusted_header(self):
+        # Defends against: an upstream authority rewrite (`set-header Host`)
+        # reported as a forgeable trusted header, which fails the check on a
+        # gateway template that proxies to an external host (alaa-pwpk).
+        host_rewrite = """backend be_app
+  http-request set-header Host upstream.example.invalid
+  server app 10.0.0.1:80
+"""
+        result = sanitize(PLAIN_FRONTEND + host_rewrite)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("host is injected", result.stdout)
+
 
 class ForwardedForReads(unittest.TestCase):
     def test_source_read_of_forwarded_for_is_not_a_trusted_header_finding(self):

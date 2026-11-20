@@ -12,9 +12,9 @@ it and resolve them from its root.
 1. `routes/api.php`
 2. `docs/contracts/auth/openapi.yaml` and the pack beside it (`endpoints/`, `errors/error-codes.json`, `rate-limits/`)
 3. `docs/ops/auth-session-contract.md`
-4. `docs/ops/auth-profile-v3-contract.md`
+4. `docs/ops/auth-v3-contract.md`
 5. `docs/ops/totp-step-up-mechanism.md`
-6. `docs/ops/postman/auth-service-v3.postman_collection.json`
+6. `docs/postman/auth.postman_collection.json`
 7. `README.md`
 
 When the documents and the route definitions disagree, `routes/api.php` wins,
@@ -47,9 +47,9 @@ Request details:
   trusted gateway auth header, it is not sanitized as one, and no authorization
   decision reads it.
 - Refresh takes the refresh token from the `auth_refresh_token` cookie first. Its
-  body includes `access_token` and may include `device_id`. A missing or
-  non-string-shaped `access_token` returns `422`; a missing refresh cookie returns a
-  `401` session-expired response.
+  body may include `access_token` and `device_id`. An absent `access_token` is
+  accepted; a present blank or non-string one returns `422`. A missing refresh
+  cookie returns a `401` session-expired response.
 - `POST /auth/api/v3/logout` is public in the auth-service contract and revokes from
   either `refresh_token` in the body or the cookie.
 - Do not teach a client to depend on a retired `/auth/api/v2/*` route or a one-step
@@ -119,10 +119,21 @@ Gateway-facing:
 
 - `/auth/api/v3/sessions*`
 - `/auth/api/v3/totp*`
-- `/auth/api/v3/admin/users/{user_uuid}/sessions*`
-- `/auth/api/v3/admin/users/{user_uuid}/totp`
-- `/auth/api/v3/admin/users/{user_uuid}/authz-overrides*`
 - `/auth/api/v3/profile*`
+- `/auth/api/v3/admin/users` (directory, registration and `users/bulk`),
+  `/auth/api/v3/admin/user-headcounts`, `/auth/api/v3/admin/user-profiles/{user_id}`
+- `/auth/api/v3/admin/users/{user_id}/sessions*`
+- `/auth/api/v3/admin/users/{user_id}/totp`
+- `/auth/api/v3/admin/users/{user_id}/roles`, `/scopes`, `/authz-overrides` and `/authz-history`
+- `/auth/api/v3/admin/projects/{project_id}/registration-policy`, `/super-admin-exclusion`,
+  `/roles` and `/roles/{role}/permissions/{permission_key}`
+- `/auth/api/v3/admin/messaging/*`
+- `/auth/api/v3/admin/catalog/*`
+
+`routes/api.php` is the list; re-derive it there. The admin-scope rules behind
+`users/{user_id}/roles` and `/scopes` (which role is project-wide, which is
+location-scoped, and the two refusal codes) are owned by `alaa-services-contract`
+`references/28-backend-permission-authorization-and-role-freeze.md` ("Admin data scope").
 
 Service-local, after prefix stripping: the same paths without the `/auth` prefix.
 
@@ -162,7 +173,7 @@ and `service_key` filters. `PUT` takes a body shaped like
 `DELETE /auth/api/v3/admin/users/{user}/sessions` and
 `DELETE /auth/api/v3/admin/users/{user}/sessions/{session}`.
 
-The admin TOTP reset `DELETE /auth/api/v3/admin/users/{user_uuid}/totp` needs
+The admin TOTP reset `DELETE /auth/api/v3/admin/users/{user_id}/totp` needs
 `auth_admin_users_totp_reset` and a gateway-verified step-up for purpose
 `auth.totp.admin_reset:<user_uuid>`; peer protection refuses it with
 `403 TOTP_ADMIN_RESET_FORBIDDEN` (auth `app/Services/Admin/TotpAdminResetGuard.php`).

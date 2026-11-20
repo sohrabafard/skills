@@ -336,9 +336,14 @@ _TRACE_HEADERS = {"x-request-id", "x-request-ip", "traceparent", "tracestate", "
 # `X-Forwarded-Prefix` and `X-Real-IP`, so an injected copy of any of them must
 # replace a deleted client copy (alaa-services-contract
 # references/30-trusted-ingress-and-laravel-contract.md).
-_SANITIZE_EXEMPT = _TRACE_HEADERS - {
+#
+# `Host` is exempt for a different reason: every HTTP request carries it by
+# protocol, so it has no client copy to delete, and `set-header Host` in a
+# backend replaces it with the upstream authority. It is routing input, never
+# trusted identity context.
+_SANITIZE_EXEMPT = (_TRACE_HEADERS - {
     "x-forwarded-for", "x-forwarded-host", "x-forwarded-port", "x-forwarded-prefix", "x-real-ip",
-}
+}) | {"host"}
 
 
 def _evaluate_sanitize(
