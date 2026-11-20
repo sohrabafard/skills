@@ -50,14 +50,14 @@ This skill owns generator behavior. A wrapper reuses an already-running shared i
 1. Change the sibling `service-runtime-kit` repo.
 2. Bump the pin in `runtime/runtime-kit.env`, or refresh the copied `scripts/runtime/*` wrappers, when the bootstrap layer changed.
 3. Rerender and validate in the service repo.
-4. Confirm that no generated file about to be committed carries secret material: no `APP_KEY` value, no Passport key contents, no DB or broker password, no token. Generated outputs are committed, so a secret rendered into one is a secret published. `alaa-services-contract` `references/15-deployment-and-runtime-contract.md:184-191` holds the contract. `alaa-security-review` owns the doctrine.
+4. Confirm that no generated file about to be committed carries secret material: no `APP_KEY` value, no Passport key contents, no DB or broker password, no token. Generated outputs are committed, so a secret rendered into one is a secret published. `alaa-services-contract` `references/15-deployment-and-runtime-contract.md` "Secret and key material contract" holds the contract. `alaa-security-review` owns the doctrine.
 5. Commit the regenerated outputs only with explicit user authorization. Otherwise leave them uncommitted and report the pending commit.
 
 **Change to the shared contract both generators implement.** That contract is `alaa-services-contract`'s. A change to it must land in both `service-runtime-kit` and the `alaa-go-chi` kit, or the Laravel and Go fleets stop reusing one shared instance. When the `alaa-go-chi` kit is not in the workspace: change nothing in the shared contract, report which generator you can reach and which you cannot, and stop.
 
 ## Load-Dependent Configuration
 
-This skill owns which generated file and variable carries a tuning value, never the value. For pool sizing, worker retry, and lock-timeout values, take the doctrine from `alaa-reliability-sla` and the Ala values from `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`. Take generated telemetry values from `alaa-observability-soc`. Choose no number here. `references/runtime-contract-map.md` maps each knob to its owner and holds the `PGBOUNCER_MODE` topology rule.
+This skill owns which generated file and variable carries a tuning value, never the value. For pool sizing, worker retry, and lock-timeout values, take the doctrine from `alaa-reliability-sla` and the Ala values from `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`. Take generated telemetry values from `alaa-observability-soc`, and the PID watchdog, Octane request-limit and queue-recycling defaults from `alaa-services-contract` `references/15-deployment-and-runtime-contract.md`. Choose no number here. `references/runtime-contract-map.md` maps each knob to its owner and holds the `PGBOUNCER_MODE` topology rule.
 
 ## Expected Response Behavior
 

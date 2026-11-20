@@ -2,13 +2,13 @@
 
 Use this reference when you need to know which file or variable to change and what effect that change has.
 
-This map reflects the latest `service-runtime-kit` behavior described by the shared renderer and README, including the newer bootstrap support files, repo-support seeding, RabbitMQ compatibility aliases, Redis runtime endpoints, null-port handling, and service-owned logging policy.
+This map reflects the latest `service-runtime-kit` behavior described by the shared renderer and README, including the bootstrap support files, RabbitMQ compatibility aliases, Redis runtime endpoints, null-port handling, and service-owned logging policy.
 
 ## Core Principle
 
 The service repo owns the runtime input contract.
 
-Generated files such as `docker-compose*.yml`, `scripts/docker/*.sh`, `docker/octane/*`, and `docker/pgbouncer/*` are outputs.
+Generated files such as `docker-compose*.yml`, `scripts/docker/*`, `docker/octane/*`, `docker/pgbouncer/*`, `docker/vector/*`, and `docker/shared-infra.dev.yml` are outputs.
 
 Useful shorthand:
 
@@ -17,7 +17,7 @@ Useful shorthand:
 
 ### Generated Outputs
 
-The generated set under the globs above is `docker-compose.yml`, `docker-compose.dev.yml`, `docker-compose.swarm.yml`, `scripts/docker/up-local.sh`, `scripts/docker/provision-postgres.sh`, `scripts/docker/provision-rabbitmq.sh`, `scripts/docker/ensure-local-secrets.sh`, `scripts/docker/ensure-swarm-runtime-secrets.sh`, `docker/octane/*`, and `docker/pgbouncer/*`. `SKILL.md` "Non-negotiable Rule" holds the constraint and the one allowed exception.
+The generated set under the globs above is `docker-compose.yml`, `docker-compose.dev.yml`, `docker-compose.swarm.yml`, `scripts/docker/up-local.sh`, `scripts/docker/provision-postgres.sh`, `scripts/docker/provision-rabbitmq.sh`, `scripts/docker/ensure-local-secrets.sh`, `scripts/docker/ensure-swarm-runtime-secrets.sh`, `scripts/docker/write-pgbouncer-userlist.sh`, `scripts/docker/composer-with-nexus.sh`, `scripts/docker/composer-nexus-guard.php`, `scripts/docker/apk-with-nexus.sh`, `scripts/docker/ensure-shared-infra.py`, `scripts/docker/build-infra-ca-bundle.py` (present only while `RUNTIME_INFRA_CA_BUNDLE` is set), `docker/shared-infra.dev.yml`, `docker/vector/vector.yaml`, `docker/octane/*` (entrypoint, start, healthcheck and `report-pid-pressure.php`), and `docker/pgbouncer/*`. `SKILL.md` "Non-negotiable Rule" holds the constraint and the one allowed exception.
 
 Generation time and run time differ:
 
@@ -53,25 +53,20 @@ These knobs are configurable only here, but the values are doctrine owned elsewh
 
 Hooks must be executable.
 
-## Repo-Support Files Seeded By The Shared Kit
+## Support Files Seeded By The Shared Kit
 
-These are copied or refreshed by the shared render and bootstrap flow when missing or when the shared source is authoritative.
+Render copies these only when missing:
 
 | File | Role |
 |---|---|
-| `.gitattributes` | contains the shared managed BOM/LF block |
-| `.githooks/pre-commit` | blocks staged BOM regressions |
-| `.githooks/README.md` | explains the local hook setup |
-| `scripts/setup-git-hooks-bom.sh` | configures BOM stripping and `core.hooksPath` |
-| `scripts/validate_runtime.php` | shared runtime validation helper copied into each service |
+| `scripts/validate_runtime.php` | shared runtime validation helper |
+| `runtime/env.common.extra`, `runtime/env.app.extra`, `runtime/env.worker.extra`, `runtime/env.scheduler.extra` | starter extension files |
 
-Treat these as copied shared support assets. If the behavior should change for all services, fix `service-runtime-kit`.
+If the helper's behavior should change for all services, fix `service-runtime-kit`.
 
-Current render behavior:
+The kit no longer ships the BOM/LF repo-support pack (`.gitattributes` managed block, `.githooks/*`, `scripts/setup-git-hooks-bom.sh`). Render and bootstrap retire an existing installation through the kit's `scripts/cleanup-repo-support.py`, which deletes only files matching the digests in the kit's `contracts/retired-repo-support.json` and preserves modified files with a warning. Never restore those files in a service.
 
-- render seeds or refreshes these files, and any missing `runtime/env.*.extra` starter files, on every run
-- render can overwrite generated guidance such as `runtime/README.md`, so a service-local edit to it is lost on the next render; change it in `service-runtime-kit`
-- render attempts local git hook setup automatically when Git and Python are both available
+Render overwrites generated guidance such as `runtime/README.md`, so a service-local edit to it is lost on the next render; change it in `service-runtime-kit`.
 
 ## `.env`
 
@@ -86,7 +81,7 @@ Typical values that belong in `.env`:
 - `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
 - `RABBITMQ_HOST`, `RABBITMQ_PORT`, and RabbitMQ user and password values
 - `REDIS_HOST`, `REDIS_PORT`, `REDIS_CACHE_HOST`
-- direct app and infra publishing values such as `APP_PORT`, `ADMINER_PORT`, `POSTGRES_FORWARD_PORT`, `PGBOUNCER_FORWARD_PORT`, `CLICKHOUSE_FORWARD_PORT`, `CLICKHOUSE_HTTP_FORWARD_PORT`
+- direct app and infra publishing values: the variables named by `APP_PORT_ENV`, `DEV_APP_PORT_ENV` and `ADMINER_PORT_ENV` (see "Ports And Exposed Env Variable Names"), `POSTGRES_FORWARD_PORT`, `PGBOUNCER_FORWARD_PORT`, `CLICKHOUSE_FORWARD_PORT`, `CLICKHOUSE_HTTP_FORWARD_PORT`
 - shared ClickHouse values `CLICKHOUSE_IMAGE` (full image override; the generated default is the Nexus reference built from `DOCKER_REGISTRY`), `CLICKHOUSE_ADMIN_USER` and `CLICKHOUSE_ADMIN_PASSWORD` (`alaa-services-contract` owns their semantics)
 
 Important current behavior:
@@ -147,22 +142,24 @@ These defaults are still consumed by the current kit. Service `.env` values can 
 
 Current detail:
 
-- setting `APP_PORT=null`, `ADMINER_PORT=null`, `POSTGRES_FORWARD_PORT=null`, or `PGBOUNCER_FORWARD_PORT=null` in `.env` disables host publishing after rerender
+- the `*_PORT_ENV` values name the `.env` variable that overrides each default; the kit's starter contract sets `APP_PORT_EXTERNAL` (production Compose), `APP_PORT` (dev Compose) and `ADMINER_PORT_EXTERNAL`. Read the service's own `runtime/service.runtime.env` for its names
+- setting that named variable, `POSTGRES_FORWARD_PORT`, or `PGBOUNCER_FORWARD_PORT` to `null` in `.env` disables that host publishing after rerender
 - `CLICKHOUSE_FORWARD_PORT=null` or `CLICKHOUSE_HTTP_FORWARD_PORT=null` disables that host port in the rendered `docker-compose.yml` after rerender; the static `docker/shared-infra.dev.yml` does not honor `null` and always publishes both
 
 ### Build And Container Defaults
 
 | Variables | Use for | Generated effect |
 |---|---|---|
-| `PUBLIC_DOCKER_REGISTRY_DEFAULT` | default image proxy or mirror prefix | changes Docker build arg fallback |
+| `DOCKER_REGISTRY_DEFAULT` | required registry prefix for Composer, infrastructure, Vector and Octane base image defaults | changes the `${DOCKER_REGISTRY:-…}` fallback in generated files; render fails when absent |
 | `OCTANE_BASE_IMAGE_DEFAULT` | default Octane runtime base image | changes Docker build arg fallback |
-| `DOCKER_COMPOSER_VERSION_DEFAULT` | default Composer version during build | changes Docker build arg fallback |
+| `COMPOSER_IMAGE_DEFAULT` | required complete Composer image reference with an exact tag, optional digest | supplies `COMPOSER_IMAGE` to the Dockerfile build and the generated `composer` service; render fails when absent |
 | `WWWUSER_DEFAULT`, `WWWGROUP_DEFAULT` | container user and group defaults | changes build args and runtime env fallbacks |
 | `TZ_DEFAULT` | timezone fallback | changes generated container env default |
 
 Current detail:
 
-- the current `up-local.sh` path normalizes `PUBLIC_DOCKER_REGISTRY` so both `mirror.cdn.ir` and `mirror.cdn.ir/` work there
+- `PUBLIC_DOCKER_REGISTRY`, `PRIVATE_DOCKER_REGISTRY` and the split Composer version inputs are retired and are not compatibility aliases
+- `PGBOUNCER_IMAGE` and `VECTOR_IMAGE` are operator inputs with no default and no `*_DEFAULT` key: generated Compose and Swarm fail closed without them. Set both in the service `.env` as a `@sha256:` digest reference in the `DOCKER_REGISTRY` registry and document them in `.env.example`
 
 ### Runtime Topology Toggles
 
@@ -235,6 +232,18 @@ Current detail:
 | `LEGACY_DB_BOOTSTRAP_SCRIPT_ALIASES` | keep older script names available | causes the renderer to emit compatibility alias scripts |
 | `COMPAT_COMPOSE_ALIASES` | keep older compose file names available | causes the renderer to emit compatibility alias files |
 
+### Vector
+
+`VECTOR_RUNTIME_ENABLED=true` renders one `<service>-vector` service per service repository from the generated `docker/vector/vector.yaml`; `false` renders the log and trace exporters off and never restores a direct Collector path. `VECTOR_REPLICAS` scales it in Swarm. `alaa-observability-soc` owns the pipeline's signal policy.
+
+### Long-Lived Process Backstops
+
+The generated entrypoint carries a PID watchdog (`PID_WATCHDOG_WARN_RATIO`, `PID_WATCHDOG_RESTART_RATIO`, `PID_WATCHDOG_INTERVAL_SECONDS`, critical exit status `75`), `start-octane.sh` refuses an `OCTANE_MAX_REQUESTS` that is not a positive integer, and the rendered `queue:work` command recycles the worker by job count and lifetime. Set the watchdog keys and `OCTANE_MAX_REQUESTS` in the service `.env`, then recreate the affected roles; the queue limits are fixed in the kit. `alaa-services-contract` `references/15-deployment-and-runtime-contract.md` "Long-lived Laravel runtime backstops" owns the defaults and behavior.
+
+### Local Trust Bundle
+
+`RUNTIME_INFRA_CA_BUNDLE`, set only in the untracked service `.env`, is a host path to a PEM file of extra certificates that local Compose PHP containers trust. When it is unset or its file is absent, the generated `up-local` fetches the leaf certificate of the Sentry DSN host and pins it (trust on first use). This is a local-development-only exception: Swarm and cluster paths never carry the bundle, and the key never goes in `runtime/service.runtime.env`. The kit's `contracts/runtime.README.md` owns the mechanics.
+
 ## `runtime/secret-files.env`
 
 | Variables | Use for | Generated effect |
@@ -278,6 +287,10 @@ A stale kit emits correct-looking output for the wrong contract, so treat stalen
 
 - A repo-local `.service-runtime-kit` cache is not harmless: after a fix lands in the shared kit, a stale cache keeps reproducing the old behavior. Confirm which source the wrapper resolved before concluding the shared fix failed.
 - Do not assume a variable present in `runtime/service.runtime.env` is consumed by the kit this service is pinned to. To check one, resolve the kit source in use and search that kit's renderer and templates for the variable name. A variable no template reads is dead configuration, and setting it changes nothing.
+
+## Kit Release Gates
+
+The kit's `scripts/manual-release-kit.sh` needs `PGBOUNCER_IMAGE` and `VECTOR_IMAGE` for its gates. An exported value wins; otherwise it reads only those two assignments from the kit repository's own git-ignored `.env`, and exits before any gate when either is missing. Releasing the kit needs explicit owner authorization.
 
 ## Required `.env` Validation During Render
 
