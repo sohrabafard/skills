@@ -84,3 +84,15 @@ Gates:
   slow span, allocator pressure, or a long-lived worker whose cost grows over time.
 - Where the task changes a hot path rather than only observing it, pair the runtime's performance skill; this skill
   decides whether the profile may be collected, not how to make the code faster.
+- A long-lived PHP worker (Octane, a queue worker, any process reused across requests) that enables Sentry profiling
+  never uses the SDK's default per-transaction profiler. That default creates one Excimer profiler, and so one OS
+  thread, per sampled transaction; the threads accumulate until the worker exhausts the container PID limit. Use one
+  process-wide profiler through the SDK's `profiler_factory` option (auth, comment-service) or the SDK's continuous
+  profiler (content).
+- Before such a worker ships with profiling on, the repository's thread-bound proof script shows the worker's
+  thread count staying bounded under repeated profiled requests (`scripts/smoke/profiler-thread-bound.sh` in auth and
+  comment-service, `scripts/proof/check-profiler-threads.sh` in content). A repository without one adds it first.
+- The runtime's PID watchdog is a backstop, never the fix. `alaa-services-contract`
+  `references/15-deployment-and-runtime-contract.md` owns the watchdog; its
+  `references/20-operational-and-observability-contract.md` owns the saturation event's name and fields. The event
+  reaches Sentry only when the service enables Sentry logs, so alert on it from the platform log pipeline.
