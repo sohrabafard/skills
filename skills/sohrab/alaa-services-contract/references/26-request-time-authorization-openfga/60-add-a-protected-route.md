@@ -22,15 +22,16 @@ match its validated manifest; follow `<repo>/docs/contracts/importer-provenance.
 migration/admission gates. Compatible consumer versions may differ.
 
 In `gateway` (the route surface):
-4. Add an entry to `authzRouteGroups` in `charts/gateway/values.yaml` and every active
-   overlay (`docker/values.shared-network.yaml`, the Kubernetes overlay): `name`,
-   `enabled: true`, `enforcer: sidecar`, `method`, an anchored `publicPathRegex` that
-   captures the resource id, `endpointCategory` (matching step 2), and `identityMode`.
-5. For `canonical_from_param`: extend the Lua extractor `extract_public_path_context`
-   in `haproxy/lua/authz-sidecar.lua` with a branch for the new route-group name that
-   pulls the resource id out of the path. The `captures` field in values is
-   documentation; the Lua extractor is what actually reads the id. Forgetting this
-   branch is the most common reason a new canonical route fails with
+4. Add an entry to `authzRouteGroups` in `charts/gateway/values.yaml`, the one place
+   route groups are defined (the overlays define none): `name`, `enabled: true`,
+   `enforcer: sidecar`, `method`, `publicPathPattern`, an anchored `publicPathRegex`
+   that captures the resource id, `captures`, `endpointCategory` (matching step 2),
+   and `identityMode`.
+5. For `canonical_from_param`: get `captures` right. The chart renders the route
+   groups' patterns and captures into `GATEWAY_AUTHZ_ROUTE_CAPTURES`, and the generic
+   Lua extractor `extract_public_path_context` in `haproxy/lua/authz-sidecar.lua` reads
+   the id through that rule; no per-route Lua branch exists. A missing or wrong capture
+   is the most common reason a new canonical route fails with
    `AUTHZ_REQUEST_CONTEXT_INVALID`.
 6. If the target type is new, add its tag to `RESOURCE_TAGS` in the same Lua file (for
    example `assessment = "asm"`) so the object id can be built.

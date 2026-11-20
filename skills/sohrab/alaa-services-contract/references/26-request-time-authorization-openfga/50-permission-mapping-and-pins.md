@@ -33,7 +33,8 @@ Three identifiers must agree across the `reflector` and `authz-sidecar`:
 - `OPENFGA_AUTHORIZATION_MODEL_ID`: a specific, immutable model version (the schema of
   types and relations). Pinning it means a model edit never silently changes live
   decisions.
-- `OPENFGA_MODEL_LABEL` (default `authz_v1`): a human-readable label for that pinned
+- `OPENFGA_MODEL_LABEL` (its current value is `repo_model_label` in authz-openfga
+  `<repo>/platform/openfga/contracts/authorization-contract.yaml`): a human-readable label for that pinned
   version, echoed in logs and the `X-Authz-Model-Label` header.
 
 Rule: the `reflector` (writer; it takes its store and model from the `projection_generations` row) and `authz-sidecar` (reader) must use the **same** store
