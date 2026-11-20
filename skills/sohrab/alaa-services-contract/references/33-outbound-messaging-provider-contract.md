@@ -103,6 +103,7 @@ the work. An unreadable store admits nothing.
 | Throttled retry | at least 5 s plus jitter, the rate is halved, and a readable `Retry-After` raises the wait (see `Retry-After on a throttle`) | code |
 | `Retry-After` clamp | a hint is clamped to 1 through this maximum, default 60 s; the maximum is read clamped to 1 through 3600 | `SMS_RETRY_AFTER_MAX_SECONDS` |
 | AIMD ceiling (starting rate) | 5 req/s for Magfa (`NEEDS_MAGFA_CONFIRMATION`) | `SMS_MAGFA_REQUESTS_PER_SECOND` |
+| Bale ceiling and concurrency | 500 req/s and 500 concurrent calls; OTP reserve fixed at 2 req/s and 1 slot, not a release input | `SMS_BALE_REQUESTS_PER_SECOND`, `SMS_BALE_MAX_CONCURRENCY` |
 | AIMD floor | 1 req/s | `SMS_AIMD_FLOOR_REQUESTS_PER_SECOND` |
 | AIMD decrease | x0.5, at most once per 2 s window | `SMS_AIMD_DECREASE_FACTOR`, `SMS_AIMD_DECREASE_WINDOW_MS` |
 | AIMD increase | +1 req/s per 10 s without a throttle, up to the ceiling, computed lazily | `SMS_AIMD_INCREASE_STEP`, `SMS_AIMD_INCREASE_INTERVAL_MS` |
@@ -188,6 +189,8 @@ connection no cache store flushes. The braced segment is the provider account's 
 | `{<provider>}:cooldown` | account `Retry-After` pause, written by the throttle script | the clamped hint, extend-only |
 | `{<provider>}:breaker` | account breaker | breaker period |
 | `{<provider>}:line:<line>:breaker` | one line's breaker | breaker period |
+| `{<provider>}:lane:<lane>:breaker` | one lane's breaker of the account (`{bale}:lane:bulk:breaker`: Bale campaign batches only) | breaker period |
+| `bale:not_user:<hmac>` | memo that a recipient has no Bale account; `<hmac>` is a keyed HMAC-SHA256 of project and mobile | 7 days |
 | `{<provider>}:degraded` | advisory transport-degraded flag | the open period |
 | `{all}:pause` | operator pause of every provider | the expiry the operator sets |
 
@@ -213,7 +216,12 @@ connection no cache store flushes. The braced segment is the provider account's 
   by lease recovery), `auth.sms.due_work.stage_failed` (`SMS_DUE_WORK_STAGE_FAILED`; error; fields `stage` of
   `recover_expired_leases`, `never_claimed`, `dispatch_queued`, `dispatch_unknown` or `dispatch_accepted`, and the
   exception class name), `auth.sms.relay.stage_failed` (`SMS_RELAY_STAGE_FAILED`; error; `stage` is
-  `campaign_schedule`), `auth.sms.attempt_partitions.ensured` (`SMS_ATTEMPT_PARTITIONS_ENSURED`; info, or warning when
+  `campaign_schedule`), `auth.sms.limiter.unavailable` (`SMS_LIMITER_UNAVAILABLE`), `auth.sms.limiter.misconfigured`
+  (`SMS_LIMITER_MISCONFIGURED`), `auth.sms.delivery.attempts_exhausted` (`SMS_DELIVERY_ATTEMPTS_EXHAUSTED`),
+  `auth.sms.delivery.channels_exhausted` (`SMS_DELIVERY_CHANNELS_EXHAUSTED`), `auth.sms.delivery.fallback_created`
+  (`SMS_DELIVERY_FALLBACK_CREATED`; info), the outbox family `auth.sms.outbox.backlog`, `.backlog_check_failed`,
+  `.publish_failed`, `.publish_abandoned`, `.stale_claim` and `.lease_deadline` (codes `SMS_OUTBOX_` plus the
+  upper-cased suffix), `auth.sms.attempt_partitions.ensured` (`SMS_ATTEMPT_PARTITIONS_ENSURED`; info, or warning when
   rows moved or a month failed; fields `created`, `partitions`, `moved_rows`, `failed_months`) and
   `auth.sms.attempt_partitions.ensure_failed` (`SMS_ATTEMPT_PARTITIONS_ENSURE_FAILED`; error; fields `reason`,
   `partition`, `rows`). Every log line written during an OTP, notice or Bale lane job also carries `sms_delivery_id`.

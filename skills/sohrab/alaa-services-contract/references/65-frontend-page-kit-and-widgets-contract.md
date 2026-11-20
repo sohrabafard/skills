@@ -21,6 +21,11 @@ header stops being a widget and becomes a hidden piece of the host — untestabl
 - **support** (`@alaa/model`, `@alaa/sanitize-html`, and similar) — focused single-responsibility packages that widgets
   depend on instead of duplicating heavy logic.
 
+Built today (`client: packages/`): `@alaa/app-shell`, `@alaa/model`, `@alaa/sanitize-html` and `@alaa/page-schema`.
+Not built yet: `@alaa/widgets-*`, `@alaa/forms`, `@alaa/crud` and every other `@alaa/page-*` package (renderer,
+builder); each arrives with its feature phase (`client: packages/developer_guide.md`). The rules below bind a
+package from the day it is created.
+
 These are workspace packages of the client repository. The app consumes one as it consumes any other package: through
 its public entry or a documented subpath, from built `dist/` output (see "Consumption boundary" below). A family that
 is not built yet is adopted when its feature is built.

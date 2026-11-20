@@ -260,7 +260,7 @@ violation, because the shared Ala Postgres in `15-deployment-and-runtime-contrac
 resource and one service's burst becomes every service's outage.
 
 - Ala defaults per application container: `10` maximum connections for a Laravel or PHP-FPM/Octane app
-  container, and `25` maximum open plus `25` maximum idle for a Go service.
+  container, and `25` maximum connections for a Go service.
 - The pool is env-controlled per consumer and set at deploy with no rebuild. For a Go service on the
   `alaa-go-chi` kit the keys are `PG_MAX_CONNS` and `PG_ACQUIRE_TIMEOUT`; the defaults here are deliberately
   generous so deploy can lower them to fit the target database.

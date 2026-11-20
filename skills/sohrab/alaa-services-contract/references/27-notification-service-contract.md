@@ -155,7 +155,7 @@ consumer is wired. The contract-complete envelope is `notification.commands` (wh
 | `comment`              | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | `ticket`               | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | `assessment`           | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
-| `wa`                   | Laravel | future delivery channel inside notification | —                                                         | reserved                                                                 |
+| `wa`                   | Go      | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | watchtime              | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 
 Every service that owns users must also publish `user_projection.upsert.v1`, so notification can resolve

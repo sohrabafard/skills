@@ -41,7 +41,7 @@ Auth emits all six `loc` fields and turns a null or non-positive level into `0`
 value, so `0` arrives as an absent header (`gateway: charts/gateway/templates/configmap.yaml`).
 
 The sidecar classifies all six headers before any OpenFGA call
-(`authz-sidecar: internal/decision/location.go:82-137`; `internal/decision/engine.go:311-313`):
+(`authz-sidecar: internal/decision/location.go:82-137`; `internal/decision/engine.go`, `evaluate`):
 
 - Absent: `AUTH_NAME_OR_LOCATION_HEADER_REQUIRED`. Absent wins over malformed.
 - Duplicate, empty, longer than 20 bytes, leading zero, or non-digit: `AUTH_NAME_OR_LOCATION_HEADER_INVALID`.
@@ -110,8 +110,13 @@ Authorization: Bearer <preshared-key>   # only when OPENFGA_AUTHN_METHOD=preshar
 - OpenFGA replies `{ "allowed": true | false }`. Any non-`200` is a dependency failure.
 - Every engine call sends `context.current_time`, the evaluation time, because temporary grants carry the
   condition `not_expired` (`authz-sidecar: internal/openfga/engine_reads.go`, `evaluationContext`).
-- Every engine call sends the contextual tuples of the decision: the parent and project edges of the target,
-  each with `same_project`, and the location leaf tuples (`authz-sidecar: internal/decision/hierarchy.go`).
+- Contextual tuples depend on the call (`authz-sidecar: internal/decision/hierarchy.go`, `geography.go`,
+  `decision_cache.go`). The catalog hierarchy is the parent and project edges of the target, each with
+  `same_project`. Without a location context the one Check carries the hierarchy only. With one, only the final
+  Check or BatchCheck item carries the hierarchy plus the location leaf tuples; each derivation `ListObjects`
+  call and each member BatchCheck item carries only its own leaf tuple.
+- A location decision is bounded: at most 2 location leaves, 4 `ListObjects` calls with a result limit of 2
+  each, and 11 BatchCheck items. A plan beyond a bound fails closed.
 - Every engine call sends an explicit `consistency`; an unset value is refused. It is `HIGHER_CONSISTENCY`,
   except that `AUTHZ_DECISION_CACHE_MODE=redis` decides cache misses at `MINIMIZE_LATENCY`
   (`authz-sidecar: internal/config/config.go`).
