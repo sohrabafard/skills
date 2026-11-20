@@ -25,8 +25,8 @@ Authorize reads of personal bookmark and favorite lists by ownership. Scope the 
 
 ## Read path, hop by hop (the contract)
 
-The worked example throughout is `GET /vod/api/v3/course/12/set/55/content/901` for
-user `91`. The gateway repo's `docs/authz-openfga-flow.md` holds the full diagrams;
+The worked example throughout is `GET /content/api/v3/course/{course_id}/set/{set_id}/content/{content_id}`
+(route group `content_watch_content`) with UUIDv7 public ids and a UUIDv7 user. The gateway repo's `docs/authz-openfga-flow.md` holds the full diagrams;
 the exact wire contract is below.
 
 The request is decided in the ordered hops below. Load each hop that you are reviewing; use all five when validating an end-to-end decision.

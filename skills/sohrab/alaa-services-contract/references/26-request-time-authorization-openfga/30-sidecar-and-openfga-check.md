@@ -13,7 +13,12 @@ X-Request-Id: <uuid>
 traceparent: 00-<trace>-<span>-01
 X-Authz-Endpoint-Category: watch_content
 X-Authz-Canonical-Object-Id: content:p_06emthamvssaf9p2rfxq1p1ay0__cnt_06emtsgw09xh1d0x3nfktfmffw
+X-Authz-Parent-Course-Id: <course public id>
+X-Authz-Parent-Set-Id: <set public id>
 X-Access: <compact-permission-bitmap>
+X-User-Fname: <first name>
+X-User-Lname: <last name>
+X-User-Mobile: <mobile>
 X-Location-Ostan: 8
 X-Location-Shahrestan: 257
 X-Location-Bakhsh: 12
@@ -29,10 +34,11 @@ headers are stripped from client input at the edge, so a client cannot forge the
 
 ### Location context
 
-The gateway forwards the six `X-Location-*` headers in the allowlist (`gateway: charts/gateway/values.yaml:309-314`).
+The gateway forwards the six `X-Location-*` headers in the allowlist (`gateway: charts/gateway/values.yaml`,
+`authzSidecar.requestHeaderAllowlist`).
 Auth emits all six `loc` fields and turns a null or non-positive level into `0`
-(`auth: app/Services/Auth/TokenService.php:688,726-753`). The gateway injects a header only for a positive
-value, so `0` arrives as an absent header (`gateway: charts/gateway/templates/configmap.yaml:1549-1554`).
+(`auth: app/Services/Auth/TokenService.php`). The gateway injects a header only for a positive
+value, so `0` arrives as an absent header (`gateway: charts/gateway/templates/configmap.yaml`).
 
 The sidecar classifies all six headers before any OpenFGA call
 (`authz-sidecar: internal/decision/location.go:82-137`; `internal/decision/engine.go:311-313`):
@@ -86,11 +92,14 @@ Authorization: Bearer <preshared-key>   # only when OPENFGA_AUTHN_METHOD=preshar
 ```json
 {
   "authorization_model_id": "<OPENFGA_AUTHORIZATION_MODEL_ID>",
+  "consistency": "HIGHER_CONSISTENCY",
+  "context": { "current_time": "<evaluation time, RFC 3339>" },
   "tuple_key": {
     "user": "user:0190f7d8-f840-7a85-9a89-e3f61052f840",
     "relation": "can_view",
     "object": "content:p_06emthamvssaf9p2rfxq1p1ay0__cnt_06emtsgw09xh1d0x3nfktfmffw"
-  }
+  },
+  "contextual_tuples": { "tuple_keys": [ "<parent, project and location edges>" ] }
 }
 ```
 
@@ -99,13 +108,14 @@ Authorization: Bearer <preshared-key>   # only when OPENFGA_AUTHN_METHOD=preshar
 - `relation` is the resolved `can_*` permission.
 - `object` is the canonical object id.
 - OpenFGA replies `{ "allowed": true | false }`. Any non-`200` is a dependency failure.
-- The runtime check sends no `context`; the optional `context` object (used for
-  conditional tuples such as time-limited `not_expired` grants) is only added for
-  manual testing. Tooling examples may show `"context": {}`, which is equivalent for
-  an unconditional check.
+- Every engine call sends `context.current_time`, the evaluation time, because temporary grants carry the
+  condition `not_expired` (`authz-sidecar: internal/openfga/engine_reads.go`, `evaluationContext`).
+- Every engine call sends the contextual tuples of the decision: the parent and project edges of the target,
+  each with `same_project`, and the location leaf tuples (`authz-sidecar: internal/decision/hierarchy.go`).
+- Every engine call sends an explicit `consistency`; an unset value is refused. It is `HIGHER_CONSISTENCY`,
+  except that `AUTHZ_DECISION_CACHE_MODE=redis` decides cache misses at `MINIMIZE_LATENCY`
+  (`authz-sidecar: internal/config/config.go`).
 
-The omitted consistency preference uses OpenFGA's default `MINIMIZE_LATENCY`, which permits server-cache
-results only when caching is enabled; upstream's disabled-by-default cache does not prove deployed settings.
 `HIGHER_CONSISTENCY` bypasses OpenFGA query caches, not unprojected events or the sidecar decision cache
 ([official consistency guide](https://openfga.dev/docs/interacting/consistency), read 2026-09-29). This
 capability does not authorize caching beyond `22-failure-load-and-deprecation-contract.md`. Before claiming

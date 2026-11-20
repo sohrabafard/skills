@@ -59,9 +59,11 @@ Use this file when an Ala service or shared frontend package changes `config/per
 - Read a service's own maximum bitmap id from that service's generated permission map, and the catalog's maximum from the catalog, because a generated map carries only the ids that service knows and its maximum is not the catalog's maximum.
 - Current generated catalog status is `clean`. Fatal and error drift findings are `0`; current warnings are report-only unless a later policy promotes a scoped warning. Aggregate-consumer findings are the exception and are never report-only.
 - The generated TypeScript artifact pins these numbers in client code as `PERMISSION_CATALOG_ACTIVE_COUNT`, `PERMISSION_CATALOG_MAX_BITMAP_ID`, and `PERMISSION_CATALOG_FINGERPRINT`; a stale value is an `AGGREGATE_CONSUMER_STALE_METADATA` error, so verify against the catalog rather than against this list.
-- `wa_get_watch_stats` owns bitmap id `1`; WA service-local config adoption is deferred until WA has a committed permission-consumer shape.
+- `wa_get_watch_stats` owns bitmap id `1`. `wa-api` consumes a generated Go map at `wa/wa-api/internal/authz/permissions_gen.go`, registered in the catalog's `catalog/services.json`.
 - `comment_get_index` owns bitmap id `18`.
 - `comment_get_show` owns bitmap id `40`.
+- `comment_self_service` owns bitmap id `150`. It is implicit for every project member, like `auth_self_service`,
+  and is never stored in a role row.
 - Extracted content-service permissions own bitmap ids `64-78`.
 - ControlledOps content bulk permissions own bitmap ids `79-91`.
 - tusd upload-intake permissions own bitmap ids `92-95`: `upload_to_content_service`,
@@ -72,7 +74,11 @@ Use this file when an Ala service or shared frontend package changes `config/per
 - auth admin and scope permissions own bitmap ids `120-130`.
 - authz-sidecar (`service_key` `authz`) owns bitmap id `131`: `authz_decision_cache_clear`, the guard of the decision-cache clear route; the generated Go map is compiled into the sidecar.
 - auth admin SMS campaign, TOTP reset, self-service, role and scope admin, registration, super admin exclusion and
-  reports headcount permissions own bitmap ids `132-148`.
+  reports headcount permissions own bitmap ids `132-148`; `auth_admin_user_profile_write` owns `149`.
+- A catalog entry may carry the boolean `requires_admin_scope` (absent means `false`). Auth reads it from the
+  generated seed and answers `422 ADMIN_SCOPE_REQUIRED`, with `error.meta.permissions`, to any write that would
+  leave a user holding a flagged permission in a project without an admin scope there.
+  `28-backend-permission-authorization-and-role-freeze.md` owns how a backend applies that scope.
 - The `client` frontend is the only registered aggregate consumer. It consumes every active permission in the
   catalog and owns none of them.
 
@@ -85,7 +91,7 @@ Use this compact grouping instead of copying the full catalog into prompts:
 | `1`           | `wa`      | `wa_get_watch_stats`                                                                          |
 | `2-13`        | `vod`     | analytics and study-cell permissions                                                          |
 | `14-17`       | `ticket`  | `crm_get_tickets`, `crm_post_ticket_reply`, `crm_put_ticket`, `crm_post_bulk_ticket`          |
-| `18-21`, `40` | `comment` | `comment_get_index`, `comment_approve`, `comment_delete`, `comment_reply`, `comment_get_show` |
+| `18-21`, `40`, `150` | `comment` | `comment_get_index`, `comment_approve`, `comment_delete`, `comment_reply`, `comment_get_show`, `comment_self_service` |
 | `22-39`       | `vod`     | legacy content, content-set, product, copy, and discount permissions                          |
 | `41-63`       | `auth`    | profile, sessions, TOTP, admin authz override, and admin catalog permissions                  |
 | `64-78`       | `content` | extracted set, content, and course permissions                                                |
@@ -95,7 +101,7 @@ Use this compact grouping instead of copying the full catalog into prompts:
 | `108-119`     | `news`    | news send-scope, edit/remove, root, and visibility-diagnostics permissions                    |
 | `120-130`     | `auth`    | auth admin and scope permissions                                                              |
 | `131`         | `authz`   | authz-sidecar decision-cache clear (`authz_decision_cache_clear`)                              |
-| `132-148`     | `auth`    | admin SMS campaign, TOTP reset, self-service, role and scope admin, registration, super admin exclusion, and reports headcount permissions |
+| `132-149`     | `auth`    | admin SMS campaign, TOTP reset, self-service, role and scope admin, registration, super admin exclusion, reports headcount, and admin user profile write permissions |
 
 ## Companion Skill Boundary
 

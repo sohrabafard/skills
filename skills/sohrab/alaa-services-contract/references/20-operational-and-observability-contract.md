@@ -155,6 +155,20 @@ repository's `docs/handoffs/mesh-145d79be-registry-inventory.md` cites every nam
 
 A row marked planned is an accepted design that no code emits yet; it is not verified against source.
 
+`authz.denied` in the sidecar's Sentry log projection carries `request_id` when the inbound id is a canonical
+UUIDv7 and `request_id_hash` (SHA-256 of the id) otherwise, plus `trace_id`, so a denial is found by request id
+without raw caller text reaching Sentry (`authz-sidecar: internal/observability/sentry.go`).
+
+## Runtime event name (Laravel runtime kit)
+
+| Owner | `event` value | Fields | Emitted when |
+|---|---|---|---|
+| `service-runtime-kit` (every generated Laravel role) | `runtime.pid_saturation` | `role`, `action` (`warn`, `reload_requested`, `restart`), `current`, `max`, `ratio` | the container's process count crosses the watchdog's warn or restart ratio (`service-runtime-kit: templates/generated/docker/octane/entrypoint.sh`) |
+
+The line goes to stderr. The kit's reporter also sends it as an OTLP log to the service's Vector while the
+Vector runtime is on, and directly to Sentry as a log while `SENTRY_ENABLE_LOGS` is on and a DSN is set; each
+destination gets one attempt per crossing (`report-pid-pressure.php` beside the entrypoint).
+
 Service-specific error codes (authorization mesh), same rules as above (UPPER_SNAKE, append-only):
 
 | Owner | `code` | Status | Emitted when |

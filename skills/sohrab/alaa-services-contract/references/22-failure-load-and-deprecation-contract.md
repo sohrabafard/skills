@@ -33,6 +33,13 @@ request wait; it defines no job expiry, broker TTL, or record retention and adds
   Authorization runs before the product backend, so these budgets add rather than overlap.
   The authorization path is Gateway -> authz-sidecar -> authz-openfga. Preserve larger explicit runtime
   values; align any configured value below this minimum during adoption.
+- A route whose backend budget exceeds that total gets a per-route budget in the gateway's service contract
+  (`gatewayPolicy.routeBudgets`, `<service>/<workload>: {defaultMs, env}`). The one container variable named by
+  `env` sets both that route's `timeout server` and the `X-Request-Deadline-Ms` it forwards. Today one route has
+  one: `wa/wa-api`, variable `GATEWAY_WA_READ_DEADLINE_MS`. The backend declares its own handler budgets and
+  deploy raises the two together; for `wa-api` these are the nine `WA_API_READ_BUDGET_*` keys, each a duration
+  between 1 s and 600 s that fails boot when invalid, and the gateway value is the largest of them plus the
+  backend's write margin and the gateway's own margin.
 - The gateway is the **only** component that originates this header. A service does not create one, a client
   cannot supply one, and the gateway strips any inbound `X-Request-Deadline-Ms` from a client before routing,
   exactly as it strips every other trusted header. A caller that could set its own deadline could set it to
@@ -91,15 +98,12 @@ have finished.
 
 ### Fleet state, and it does not weaken the rule
 
-In the 2026-07-25 fleet survey no Ala component implemented any part of this. `auth`, `comment`, `content`,
-`gateway`, `wa`, and the `alaa-go-chi` kit each reported the deadline absent; `entitlement-platform`
-propagates a `context.Context` whose deadline nothing at ingress sets; and the gateway forwards no deadline
-header (`charts/gateway/values.yaml:221-225`). The contract is therefore ahead of every repository here,
-which is stated so that no agent reads a neighbour's code and concludes the rule is optional.
+In the 2026-07-25 fleet survey no Ala component implemented any part of this. The gateway now originates the
+header (`gateway: charts/gateway/values.yaml`, `requestDeadline`); `95-fleet-conformance.md` records which
+services decrement it. A neighbour that does not yet honour the deadline never makes the rule optional.
 
-- The gateway's change is the one that unblocks the rest, because a service can only decrement a value
-  something gave it. Until it ships, every service applies its own default under the fallback rule above,
-  which is the behaviour the fallback exists for.
+- A service that receives no valid header applies its own default under the fallback rule above, which is
+  the behaviour the fallback exists for.
 - Every change that adds or modifies an outbound call implements steps 1 through 4 for that service in the
   same change. A service does not defer them on the grounds that no neighbour has them yet.
 - A service that has not yet implemented the deadline still constructs every client with the explicit

@@ -7,16 +7,21 @@ Work the path in order. The structured logs make this fast because every hop sha
    `canonical_object_id`, `sidecar_status`, and `sidecar_decision_code`. The decision
    code usually names the problem outright.
 2. **`400 AUTHZ_OBJECT_ID_INVALID` / `AUTHZ_REQUEST_CONTEXT_INVALID`:** the gateway
-   built a bad or empty object id. Suspect a missing Lua extractor branch (step 5
-   above), a wrong `publicPathRegex`, or a missing resource tag. Check
-   `canonical_object_id` in the log — empty or malformed confirms it.
+   built a bad or empty object id, or sent no valid parent. Suspect a wrong or missing
+   capture (`resourceId`, `parentCourseId`, `parentSetId`) in the route group, a wrong
+   `publicPathRegex`, or a missing resource tag. The Lua extractor is generic and reads the
+   rendered captures; it has no per-route branch. Check `canonical_object_id` in the log —
+   empty or malformed confirms it.
 3. **`400 AUTHZ_ENDPOINT_CATEGORY_INVALID`:** the gateway's `endpointCategory` does not
    exist in `endpoint-permissions.yaml`. Gateway and the imported contract disagree on the name.
 4. **`403 AUTHZ_TARGET_RULE_MISMATCH`:** the category exists but has no rule for that
    target type. Add the target rule to the contract.
 5. **`403 AUTHZ_DENIED`:** the contract resolved a `can_*`, but OpenFGA said no. This
-   is a write-path question: does the expected `grant_*` tuple exist? Reproduce the
-   `check` against OpenFGA, then `read` the user/object tuples. The legacy
+   is a write-path question: does the expected grant reach the object? Reproduce the
+   `check` against OpenFGA with the same contextual tuples and `current_time`. Then read
+   `<object>` for its `grant_*` link, follow it to the revision, and read that revision's
+   `subject` and `retired` tuples; no tuple runs from the user to the object
+   (`10-model-and-tuple-flow.md`). The legacy
    `entitlement-platform` Postman `openfga-runtime` group is historical; its
    extracted destination is unconfirmed. If the tuple
    is missing, look at the `entitlement-api` `reflector` (did the task arrive, and what outcome row did it record?) and
@@ -45,7 +50,8 @@ pin is a subtle cause of "the tuple exists but the check still denies."
   OpenFGA.
 - Checking a `grant_*` or `deny_*` relation at request time instead of a `can_*`.
 - Adding a gateway route group before the permission rule and tuples exist.
-- Adding a `canonical_from_param` route group without the Lua extractor branch.
+- Adding a `canonical_from_param` route group without its captures: `resourceId`, and the parent ids a
+  `set` or `content` target requires.
 - Treating allow-side `X-Authz-*` headers as authorization input in a backend.
 - Letting the `reflector` generation store and model and `authz-sidecar` drift onto different model ids.
 

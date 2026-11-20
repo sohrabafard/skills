@@ -18,8 +18,14 @@ The `@alaa/*` SDK is layered, and each layer has one job:
 
 - `@alaa/sdk-core` — framework-free infrastructure: HTTP transport, cache, the trusted-header deny-list, branded
   errors, and the event primitives. It is composed *by* the SDK packages; it is not an app-facing package.
-- domain SDKs (`@alaa/sdk-auth`, `@alaa/sdk-content`, `@alaa/sdk-comment`, `@alaa/sdk-tusd`, `@alaa/sdk-wa`) — one
-  service domain each, built on core. They own service routes, request shaping, and service-local security rules.
+- domain SDKs (`@alaa/sdk-auth`, `@alaa/sdk-content`, `@alaa/sdk-comment`, `@alaa/sdk-entitlement`, `@alaa/sdk-news`,
+  `@alaa/sdk-tusd`, `@alaa/sdk-wa`) — one service domain each, built on core. They own service routes, request
+  shaping, and service-local security rules. `@alaa/sdk-auth` publishes its typed admin reads and writes on the
+  `@alaa/sdk-auth/admin` subpath.
+- Each domain SDK that follows a backend contract carries that service's contract pack under its own
+  `docs/contracts/<service>/` and exports one `<SERVICE>_CONTRACT_VERSION` constant; a package test fails when the
+  constant and the pack's `contract.meta.json` disagree. Take a contract value from the mirrored pack, never from
+  memory, and change the constant only together with the pack.
 - `@alaa/sdk` — the aggregate / mother package. The composition root that assembles core plus the domain SDKs into one
   instance with one shared core, one cache, one event bus, and one lifecycle. This is the app's factory entry.
 - `@alaa/sdk-vue` — the Vue adapter. Composables (`useAlaaSdk`) and Vue-shaped glue over the aggregate. This is the
@@ -47,7 +53,8 @@ The app must not re-implement anything the SDK or gateway already owns. Default 
 - **Trusted-header rejection** → SDK, at two layers, fail-closed. The domain SDK rejects caller-supplied forbidden
   headers when it builds the request (`@alaa/sdk-auth`'s `rejectForbiddenCallerHeaders`), and `@alaa/sdk-core`'s
   transport re-asserts the deny-list on the *final* outbound headers right before the fetch
-  (`assertNoTrustedCallerHeaders`, which permits only the SDK's own `Authorization`). The app never re-checks or
+  (`assertNoTrustedCallerHeaders`, which permits only the SDK's own `Authorization` and the `X-TOTP-Proof` the SDK
+  itself attaches on a step-up retry). The app never re-checks or
   duplicates either layer. The one thing the SDK cannot police is code that runs *inside* a host-injected custom fetch
   after that final assert (the documented "custom-fetch bypass"); the gateway is the authoritative enforcement there, so
   a host-injected fetch must only ever add public-safe correlation headers (`X-Request-Id` / `traceparent`).
@@ -57,7 +64,10 @@ The app must not re-implement anything the SDK or gateway already owns. Default 
 - **UI capability hints** → SDK computes, app stores. The SDK owns the unverified decode; the app owns recomputing the
   snapshot on every token-lifecycle path and exposing typed helpers. Neither owns authorization — the gateway does.
 - **Branded errors + events** → SDK. The app classifies failures with `isAlaaSdkError` and subscribes to the SDK event
-  bus; it does not parse raw responses or invent its own error taxonomy from response bodies.
+  bus; it does not parse raw responses or invent its own error taxonomy from response bodies. A 403 denial exposes the
+  gateway's `error.meta.reason_class` as the error's `reasonClass`; the app picks its message from that closed set
+  and treats an unknown class as the generic denial (`26-request-time-authorization-openfga/40-decision-and-enforcement.md`
+  owns the set).
 - **Route/prefix composition** → SDK + config seams (see `25-end-to-end-flow-and-boundaries.md`). The app supplies
   gateway base URLs / public config; it does not rewrite child route paths to satisfy gateway routing.
 - **Data shaping + UI policy** → app. Redirects, profile-completion gates, which surface renders, and host wiring are
@@ -66,6 +76,8 @@ The app must not re-implement anything the SDK or gateway already owns. Default 
 ## Trust boundary (client side)
 
 - From the browser the app sends only: `Authorization: Bearer <opaque-token>`, `X-Request-Id`, and `traceparent`.
+  The SDK alone adds `X-TOTP-Proof` on the one retry after a step-up challenge; app code never sets it
+  (`32-auth-totp-and-step-up-contract.md` owns the header).
 - The app never sends trusted internal gateway headers — `X-Project-Id`, `X-User-Id`, `X-Access`, `X-Profile`,
   `X-User-*`, `X-Location-*`, `X-Gateway-Auth`, `x-access-token-id`, `x-user-scopes`, and the `x-token-*` / `x-authz-*`
   families. Those belong to the gateway-to-service contract, not the public client.
@@ -197,7 +209,8 @@ stored token, and the decoder does not verify it.
 
 - App SDK imports come only from `@alaa/sdk` and `@alaa/sdk-vue`.
 - No app import of `@alaa/sdk-core` or a domain SDK; no app re-implementation of trust/refresh/error ownership.
-- Outbound client headers are limited to `Authorization: Bearer`, `X-Request-Id`, `traceparent`.
+- Outbound client headers are limited to `Authorization: Bearer`, `X-Request-Id`, `traceparent`, plus the
+  SDK-attached `X-TOTP-Proof` on a step-up retry.
 - No token in cookie/SSR HTML/SSR state; token treated as opaque except for the SDK's unverified UI-hint decode, whose
   result never gates a security decision; `project_id` only in the body or a query parameter, never a header, always
   from config, and on one channel per request.

@@ -382,12 +382,8 @@ special case into its own SDK, and each one is a second migration later.
 7. **Set prefetch**, and **compute the ingress deadline**. Rules:
    `22-failure-load-and-deprecation-contract.md`. Evidence: `config/queue.php:82-109`;
    `app/Http/Middleware/RequestObservabilityMiddleware.php:45-61`.
-8. **Align the registered metric names.** *Second pass*: the prefix question is answered — every name in
-   `app/Support/Observability/MetricCatalog.php:18-125` begins `alaa_`, so #9 is satisfied. What remains is
-   registry alignment: `alaa_http_request_errors_total` becomes `alaa_http_request_failures_total`
-   (`:29`); `alaa_queue_jobs_total` and `alaa_queue_job_duration_seconds` become
-   `alaa_queue_messages_consumed_total` and `alaa_queue_message_duration_seconds` (`:60,65`); and the four
-   outbox names at `:71-89` become the canonical outbox family. Rule: `24-metric-registry.md`.
+8. **Align the registered metric names.** Done, observed 2026-11-20: every name in
+   `app/Support/Observability/MetricCatalog.php` is a registered canonical name. Rule: `24-metric-registry.md`.
 9. **Rename the internal job queue.** *Second pass*: the queue is `events` (`config/queue.php:84`;
    `.env.example:128`), which is both a bare name and the same name `content` uses, so the two services
    collide on a shared vhost. It becomes `comment.jobs.outbox`. Rule:
@@ -426,10 +422,8 @@ special case into its own SDK, and each one is a second migration later.
    `app/Providers/ControlledOpsServiceProvider.php:1-20`.
 6. **Set prefetch**, and **compute the ingress deadline**. Rule:
    `22-failure-load-and-deprecation-contract.md`. Evidence: `config/queue.php:84-113`.
-7. **Align the outbox metric names.** *Second pass*: `alaa_content_outbox_events_published_total` and
-   `alaa_content_outbox_publish_failures_total` are service-scoped spellings of a platform family and become
-   `alaa_outbox_published_total` and `alaa_outbox_publish_failures_total`. Everything else `content` emits is
-   already registered. Rule: `24-metric-registry.md`.
+7. **Align the outbox metric names.** Done, observed 2026-11-20: the outbox families use the canonical names
+   (`app/Support/Observability/MetricNames.php`). Rule: `24-metric-registry.md`.
 8. Already conforming and worth keeping: the error envelope including the debug-off `SERVER_ERROR` body,
    the `alaa_*` metric prefix, the readiness envelope — which *second pass* confirms emits `required` inside
    each name-keyed item at `app/Support/Operations/OperationalStatusService.php:268-290` — and the
@@ -656,6 +650,24 @@ unconfirmed until implemented, and no Go file in the repository declares a queue
 4. Because it is built on the kit, every kit item above is inherited by `notif` on its first day. The kit
    items are therefore the cheapest place to fix `notif`'s conformance, and fixing them in `notif` instead
    leaves the next kit-built service non-conforming again.
+
+## Changes observed 2026-11-20
+
+Source reading only, from a review of every rule file against local `main` of each repository. Each row names
+the owning rule file; that file wins. Rows above this section that these contradict are superseded by them.
+
+| Component | State | Rule | Evidence |
+|---|---|---|---|
+| `auth` | Now conforms: emits `alaa_requests_deadline_exhausted_total`; publishes the UUIDv7 `project_id` in events; its four broker names are registered and declared by its own topology job. | `24-metric-registry.md`, `25-end-to-end-flow-and-boundaries.md`, `23-queue-and-exchange-registry.md` | `auth: app/Support/Observability/MetricsRegistry.php`, `app/Services/Outbox/PublicEventEnvelopeValidator.php`, `deploy/service.yaml` |
+| `comment` | Now conforms: canonical metric names; the deadline counter is emitted. Still not conforming: the internal queue name `comment-events`. | `24-metric-registry.md`, `23-queue-and-exchange-registry.md` | `comment-service: app/Support/Observability/MetricCatalog.php`, `app/Support/Http/OutboundDeadlineGuard.php`, `.env.example` |
+| `content` | Now conforms: canonical outbox metric names. Still not conforming: queue names `content-events`, `progress`, `controlled-ops`, `ratings`; `TrustedActorContext` types `userId` as an integer. | `24-metric-registry.md`, `23-queue-and-exchange-registry.md`, `50-laravel-copy-baselines.md` | `content: app/Support/Observability/MetricNames.php`, `config/ratings.php`, `.env.example` |
+| `entitlement-api` | The legacy outbox metrics are removed with the relay. Still not conforming: the remaining `entitlement_*` and `authz_sidecar_*` metric names. Conforms: `entitlement.events` is published and declared by its own job. | `24-metric-registry.md`, `23-queue-and-exchange-registry.md` | `entitlement-api: internal/observability/metrics_outbox_removed_test.go`, `internal/mq/events.go` |
+| `gateway` | Now conforms: originates `X-Request-Deadline-Ms` with per-route budgets; emits the TOTP proof counter. Not conforming: the `vod_set_page` and `vod_watch_content` route groups capture no parent ids, so the sidecar refuses them with `400 AUTHZ_OBJECT_ID_INVALID`. Open: an optional TLS listener exists (off unless `GATEWAY_TLS_ENABLED` is exactly `true`), and five token-derived headers are injected beyond the set in `30-trusted-ingress-and-laravel-contract.md`; the owner has not classified either. | `22-failure-load-and-deprecation-contract.md`, `26-request-time-authorization-openfga/20-gateway-route-and-object-id.md`, `30-trusted-ingress-and-laravel-contract.md` | `gateway: charts/gateway/values.yaml`, `observability/vector/gateway-vector.yaml` |
+| `wa` | Conforms: `wa-api` consumes a generated permission map; the projection queues, the dead-letter exchange and both broker users are declared by its own job; its metric families are registered; the report cache key and its ACL user are registered. | `35-permission-catalog-and-service-configs.md`, `23-queue-and-exchange-registry.md`, `24-metric-registry.md`, `29-redis-key-registry.md` | `wa: wa-api/internal/authz/permissions_gen.go`, `wa-api/internal/infrastructure/brokertopology/model.go`, `wa-api/internal/infrastructure/httpapi/reportcache.go` |
+| Redis ACL users | Only `wa-api` has a per-service ACL user; every other service signs in with the shared credentials. | `29-redis-key-registry.md` | `deploy: docker-compose-dev-only-infra.yaml` |
+| Shared Redis startup form | Not conforming: deploy's file adds the `wa_api` ACL user; the `service-runtime-kit` shared-infra template and the `alaa-go-chi` scaffold do not, so a recreate from either drops it. Tracked as Beads `alaa-h5ft8`. | `15-deployment-and-runtime-contract.md` | `service-runtime-kit: templates/generated/docker/shared-infra.dev.yml`; `deploy: docker-compose-dev-only-infra.yaml` |
+| Authorization timeouts and Go pool defaults | The code runs other values than the rule file states (gateway to sidecar 500 ms connect and 1500 ms server, sidecar to OpenFGA 2000 ms deadline; pool 20 connections and 1000 ms acquire). The owner has not decided which side changes. | `22-failure-load-and-deprecation-contract.md` | `gateway: charts/gateway/values.yaml`; `authz-sidecar: internal/config/config.go`; `alaa-go-chi: configkit/keys.go` |
+| `client` | App code imports domain SDKs and `@alaa/sdk-core` directly, against the single consumption rule; the client's own docs allow it. The owner has not decided which side changes. | `60-frontend-sdk-consumption-contract.md` | `client: docs/consuming-packages-during-migration.md`, `package.json` |
 
 ## Grantable capabilities (observed 2026-11-20)
 

@@ -31,6 +31,19 @@ Backend services must not:
 - infer permissions from a role or use a broad role such as `admin` to bypass an exact permission or OpenFGA decision
 - treat the presence, absence, order, or freshness of role metadata as an authorization signal
 
+## Admin data scope
+
+A permission bit says an admin may act; the admin scope says on whom. Two rules hold fleet-wide:
+
+- A backend limits a flagged permission (`requires_admin_scope` in the catalog,
+  `35-permission-catalog-and-service-configs.md`) to the scope in the trusted `X-Admin-Scopes` header.
+  `30-trusted-ingress-and-laravel-contract.md` owns the header; `/alaa-trust-gateway-auth` owns its shape
+  and handling.
+- A scope is either the whole project or a set of locations, never both. Auth refuses to pair a
+  project-wide or all-projects scope with a location scope, in either direction, with
+  `409 ADMIN_SCOPE_PROJECT_WIDE`. The seeded role `admin` is project-wide; the seeded role `scoped_admin`
+  carries no project-scope key and takes its scope from the admin's location rows.
+
 ## Allowed passive role handling
 
 A backend is not required to consume or store `X-User-Roles`. If a service already receives role metadata, or has an explicit observability or future-migration need, it may retain the normalized role snapshot only as passive metadata.

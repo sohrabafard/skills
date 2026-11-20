@@ -78,7 +78,7 @@ Apply fleet infrastructure policy to PostgreSQL, Redis, RabbitMQ, and ClickHouse
 
 Credentials, local bootstrap, and operator modes follow one pattern for every infrastructure product, including a new one (owner, 2026-11-15). The pattern is:
 - Deploy's renderer generates each service-account password into the operator `infra.env`, as it does `*_DB_PASSWORD`; the password is never an operator `services.env` input.
-- Deploy `scripts/up-infra-local.sh` creates or re-syncs the accounts from those values.
+- Deploy `scripts/up-infra-local.sh` creates or re-syncs the accounts that need the product's admin account: each service's schema or topology login, and any login whose grants a service must not hold over itself. A service's own schema or topology job then creates that service's runtime reader and writer accounts through its schema login, never through the admin account. For ClickHouse today: deploy creates `wa_ddl`, `wa_refresh`, `wa_mv_definer` and, on the local stack only, `wa_test`; the `wa` schema job creates `wa_ingest`, `wa_api_ro` and `wa_projection` through `wa_ddl`.
 - Deploy's first-deployment guide gives each product the same three modes: local admin, employer admin, and password only.
 - TLS uses the shared certificate collection and `INFRA_CA_BUNDLE`.
 
@@ -104,9 +104,9 @@ For WA ClickHouse, read the service's ratified engine RFC before selecting engin
 
 Use the outbound transport contract at the start of this file. Route caller identity and internal mTLS status to `25-end-to-end-flow-and-boundaries.md`; database transport and gateway ingress are separate boundaries.
 
-ClickHouse location is fleet-wide (owner, 2026-11-14): `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT` (native), `CLICKHOUSE_HTTP_PORT` and `CLICKHOUSE_TRANSPORT` (`plain`, `tls-verified` or `tls-unverified`). These names replace the `<SERVICE_PREFIX>_<DEPENDENCY>_TRANSPORT` pattern for ClickHouse, and unset `CLICKHOUSE_TRANSPORT` means `plain`, the kit's default, not a scheme-derived value. The `alaa-go-chi` kit's configkit keys and deploy's operator inputs own these names. Each service derives its own address inputs from them through deploy `sharedInputs`. Production prefers `tls-verified` with the self-signed infra CA in `INFRA_CA_BUNDLE`.
+ClickHouse location is fleet-wide (owner, 2026-11-14): `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT` (native), `CLICKHOUSE_HTTP_PORT` and `CLICKHOUSE_TRANSPORT` (`plain`, `tls-verified` or `tls-unverified`). These names replace the `<SERVICE_PREFIX>_<DEPENDENCY>_TRANSPORT` pattern for ClickHouse, and unset `CLICKHOUSE_TRANSPORT` means `plain`, the kit's default, not a scheme-derived value. Deploy's operator inputs own these four names (`deploy: values/derived-inputs.yaml`). Each service derives its own address inputs from them through deploy `sharedInputs`; a service on the `alaa-go-chi` kit receives them as the kit keys `CLICKHOUSE_ADDR` and `CLICKHOUSE_TRANSPORT`. Production prefers `tls-verified` with the self-signed infra CA in `INFRA_CA_BUNDLE`.
 
-Before relying on CA injection or a schema job, verify current implementation and adoption for the selected delivery path. In central Compose, use deploy-owned `INFRA_EXTRA_HOSTS` and `INFRA_CA_BUNDLE` when needed. Accept collected certificates only after the operator verifies their fingerprints; never turn network retrieval into automatic trust. Follow deploy `<repo>/docs/delivery-topology/80-trust-and-versioning.md`. Compose support does not prove Kubernetes support.
+Before relying on CA injection or a schema job, verify current implementation and adoption for the selected delivery path. In central Compose, use deploy-owned `INFRA_EXTRA_HOSTS` and `INFRA_CA_BUNDLE` when needed. Accept collected certificates only after the operator verifies their fingerprints; never turn network retrieval into automatic trust. One scoped exception, local development only (owner, 2026-11-18): when `RUNTIME_INFRA_CA_BUNDLE` is unset or names no file, the runtime kit's `up-local` takes the Sentry host certificate from the service's DSN on first use and trusts it for that local stack, so a missing certificate never stops local bring-up. It applies to no shared, employer or production path. Follow deploy `<repo>/docs/delivery-topology/80-trust-and-versioning.md`. Compose support does not prove Kubernetes support.
 
 Complete required provisioning and schema jobs before dependent workloads. Follow deploy's current job and evidence contract; unknown success history does not permit skipping a required job. Job failure stops dependent delivery. Preserve the broker topology modes and verification contract in `23-queue-and-exchange-registry.md`. A schema job provisions objects, not infrastructure servers. Read deploy `<repo>/docs/service-contract/25-clickhouse-delivery.md` for ClickHouse job scheduling and evidence identity; a direct Helm upgrade does not establish the release script's schema evidence gate.
 
@@ -171,6 +171,20 @@ Rules:
 - in external mode, `DB_PROVISION_*` may target the external server for one-time or idempotent provisioning, but that must not create or imply a second runtime Postgres
 - in shared mode, `DB_PROVISION_*` may help provision the service-owned database, schema, user, or grants inside the canonical shared Postgres, but that must not create a second Postgres instance
 
+## Long-lived Laravel runtime backstops
+
+A leak in one long-lived PHP process must not take a service down silently. The runtime kit's generated
+entrypoint carries three backstops for every role it renders; a service changes the values, never the mechanism.
+
+| Backstop | Keys or flags | Default | Behaviour |
+|---|---|---|---|
+| PID watchdog | `PID_WATCHDOG_WARN_RATIO`, `PID_WATCHDOG_RESTART_RATIO`, `PID_WATCHDOG_INTERVAL_SECONDS` | `0.80`, `0.95`, `15` | Samples the container's PID controller. At the warn ratio it writes the event `runtime.pid_saturation` and asks for a graceful reload (Swoole workers) or shutdown (queue and scheduler roles). At the restart ratio the entrypoint exits with status 75, so the restart policy, the failed health check or the liveness probe recovers the container. |
+| Octane request limit | `OCTANE_MAX_REQUESTS` | `1000` | Exported before Laravel caches its config. A value that is not a positive integer stops the start. |
+| Queue worker lifetime | `queue:work --max-jobs=200 --max-time=1800` | fixed in the generated command | A worker exits after 200 jobs or 1800 seconds and is restarted. |
+
+`20-operational-and-observability-contract.md` owns the event's fields. The watchdog needs a finite PID limit on
+the workload; an unlimited controller gives it no ceiling. A Go service does not run this entrypoint.
+
 ## Shared Docker network contract
 
 The canonical Ala shared Docker network is:
@@ -207,7 +221,7 @@ In-network DNS aliases (containers attached to `alaa-shared-network` connect wit
 | --- | --- | --- |
 | PostgreSQL | `postgres:5432` | `127.0.0.1:15432` |
 | Redis | `redis:6379` | `127.0.0.1:16379` |
-| RabbitMQ | `rabbitmq:5672` (mgmt `rabbitmq:15672` in-network) | `127.0.0.1:15672` |
+| RabbitMQ | `rabbitmq:5672` (mgmt `rabbitmq:15672` in-network) | `127.0.0.1:15672` (AMQP); deploy's file also publishes the management API on `127.0.0.1:15673`, which a host-run topology job needs |
 | ClickHouse | `clickhouse:9000` or `shared-clickhouse:9000` (HTTP `:8123`) | `127.0.0.1:19000` (HTTP `127.0.0.1:18123`) |
 | Adminer | `adminer:8080` | `127.0.0.1:9093` |
 
@@ -222,7 +236,7 @@ exact-assertion tests still use a disposable container, never the shared instanc
 
 Shared Redis authentication (one rule): the shared local Redis reads `REDIS_PASS`. Non-blank starts Redis with `requirepass` and the health check authenticates with the same value; blank keeps the private local default without authentication. `service-runtime-kit` and deploy's `docker-compose-dev-only-infra.yaml` use one startup form: `--appendonly yes`, the password expanded inside the container (`sh -c` with `$$REDIS_PASSWORD`, never in argv), and `docker-entrypoint.sh` kept so the drop to the `redis` user survives. `alaa-go-chi` matches auth and AOF but still execs `redis-server` without `docker-entrypoint.sh` (Redis runs as root) and uses other health-check timings, so a recreate from a go-chi file changes the container config. Whichever generator recreates the container last would otherwise change auth or persistence, so every consumer's generated shared-infra file must carry this form. A password set with `CONFIG SET` is lost on restart and is not a supported setting. Each service's local runtime needs the same value: Laravel sets both `REDIS_PASS` (read by the generated shared-infra file) and `REDIS_PASSWORD` (read by the app); Go sets `REDIS_PASS`; an app that reads a URL embeds the password in it (for example `redis://:<pw>@redis:6379/0`). Never derive `REDIS_PASS` from `REDIS_PASSWORD`: Laravel's `REDIS_PASSWORD=null` would become a literal password.
 
-Shared ClickHouse authentication (one rule): the shared local ClickHouse reads `CLICKHOUSE_ADMIN_USER` and `CLICKHOUSE_ADMIN_PASSWORD` from the untracked service `.env`; neither is required, because a required value would break every consumer that has no ClickHouse env. Non-blank creates that admin account with access management and removes the `default` user. Blank keeps the private local default: a passwordless `default` user with access management, reachable only on the shared network and `127.0.0.1`. A service creates its own users and grants through the admin account. The health check calls the auth-free HTTP `/ping`, so it holds in either mode. A credential change applies only when the container is recreated. `service-runtime-kit`, deploy's `docker-compose-dev-only-infra.yaml` and the `alaa-go-chi` scaffold carry the same block; the scaffold differs only in its network key. Every generator's shared-infra file must carry the same block, because the generator that recreates the container last decides its auth and persistence.
+Shared ClickHouse authentication (one rule): the shared local ClickHouse reads `CLICKHOUSE_ADMIN_USER` and `CLICKHOUSE_ADMIN_PASSWORD` from the untracked service `.env`; neither is required, because a required value would break every consumer that has no ClickHouse env. Non-blank creates that admin account with access management and removes the `default` user. Blank keeps the private local default: a passwordless `default` user with access management, reachable only on the shared network and `127.0.0.1`. Account creation follows the split stated under the fleet infrastructure policy above: deploy uses the admin account, a service uses its own schema login. The health check calls the auth-free HTTP `/ping`, so it holds in either mode. A credential change applies only when the container is recreated. `service-runtime-kit`, deploy's `docker-compose-dev-only-infra.yaml` and the `alaa-go-chi` scaffold carry the same block; the scaffold differs only in its network key. Every generator's shared-infra file must carry the same block, because the generator that recreates the container last decides its auth and persistence.
 
 Environment philosophy (owner-finalized 2026-07-19): committed `.env` values and examples are written for the
 **Docker deploy** — in-network aliases (`amqp://…@rabbitmq:5672/`, `redis://redis:6379/0`,

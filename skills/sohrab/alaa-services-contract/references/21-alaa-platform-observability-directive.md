@@ -63,7 +63,8 @@ truth wins over this table.
 | `gateway` | HAProxy gateway. HAProxy owns request serving, trusted-header injection, trace context preservation and generation, and built-in Prometheus metrics at internal `:8404/metrics`. Vector owns optional log parsing, PII guard, buffering, and OTLP log export. The gateway does not emit app spans just because it propagates trace context. |
 | `entitlement-api`, `authz-sidecar` | Separate Go repos with OTel traces, Prometheus metrics and JSON logs; OTLP log export may be deferred per repo truth. `entitlement-api` runs the `reflector` role; the `projector` runtime identity is retired. |
 | `authz-openfga` | OpenFGA engine: native Prometheus metrics and JSON logs. Re-check native OTLP/gRPC trace export in `<repo>/docker-compose.yml`. |
-| `wa` | Vector plus ClickHouse ingestion runtime. Canonical routes are `POST /ingest/v1/events` and `GET /health`; trusted headers include `X-Project-Id`, `X-Request-Id`, and optional `X-User-Id`. Apply Vector pipeline rules, not Laravel middleware rules. |
+| `wa` (ingest) | Vector plus ClickHouse ingestion runtime. Canonical routes are `POST /wa/ingest/v1/events` and `GET /health`; trusted headers include `X-Project-Id`, `X-Request-Id`, and optional `X-User-Id`. Apply Vector pipeline rules, not Laravel middleware rules. Its metric names are its own `alaa_wa_*` contract, registered in `24-metric-registry.md`. |
+| `wa` (`wa-api`) | Go service on the `alaa-go-chi` kit in the same repository, behind the gateway: the reports read API with `/api/health` and `/api/ready`. Apply the Go kit rules, not the Vector rules. |
 | `notification` | In-development Laravel service. It already uses `X-Request-Id`, `traceparent`, request observability middleware, and Sentry scaffolding, and must converge on the full contract before production readiness. |
 | `assessment` | Future or absent in this workspace. Apply the generic Ala service contract until repo-local source truth exists. |
 
@@ -81,7 +82,7 @@ service from one Collector endpoint or backend to another, and a secret must nev
 
 | Variable | Ala default | Note |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://127.0.0.1:4318` | Application endpoint for Vector in the same network namespace. Compose/Swarm inject the deployment-defined co-located Vector address. The central endpoint `http://otel-collector:4318` on `alaa-shared-network` is Vector's upstream and the application's value only under the topology owner's no-local-process exception. `host.docker.internal` is a local developer override and must not be committed as a service default. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the co-located Vector | The application exports to its own service's Vector, never to the central Collector. `service-runtime-kit` renders the value: `https://<service>-vector:4318` with a client certificate (`OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_KEY`) while the Vector runtime is on, and `http://127.0.0.1:4318` with the trace and log exporters set to `none` while it is off. The central endpoint `http://otel-collector:4318` on `alaa-shared-network` is Vector's upstream. `service-runtime-kit-governance` owns which of these a consumer may set. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | Matches the `:4318` endpoint above. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | unset | Backend-specific headers belong in Collector or deployment secrets, not in a service. |
 | `OTEL_EXPORTER_OTLP_TIMEOUT` | `500` | Milliseconds. |
@@ -93,8 +94,10 @@ service from one Collector endpoint or backend to another, and a secret must nev
 Rules:
 - Every value above is expressed in these exact key names. A repo-local synonym is contract drift.
 - Express every exporter timeout in milliseconds, so the three timeout values above are comparable.
-- Signal-specific overrides exist only when the platform genuinely needs different values for traces,
-  metrics, or logs; a signal-specific key set that duplicates the common one is removed.
+- A consumer adds no signal-specific override of its own. The runtime kit renders the trace and log forms of
+  the endpoint, protocol and header keys (`OTEL_EXPORTER_OTLP_TRACES_*`, `OTEL_EXPORTER_OTLP_LOGS_*`) from the
+  common value, with exporter retries off (`OTEL_EXPORTER_OTLP_MAX_RETRIES=0`); they are generated output, not
+  a second place to configure.
 - Keep OTLP log and trace export batched and bounded so a Collector problem cannot add latency to a
   request. `/alaa-observability-soc` owns how much loss is acceptable when it does.
 - Keep a code-level configuration equivalent for every env-driven value, so a service still boots with a

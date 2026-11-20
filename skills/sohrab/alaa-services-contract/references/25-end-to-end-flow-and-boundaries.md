@@ -42,7 +42,9 @@ Rules:
 - `ticket`
   - support service for ticket creation, replies, assignment, status changes, and follow-up flows
 - `wa`
-  - watch and analytics ingestion service for event intake and related processing flows
+  - watch and analytics service with two workloads: Vector ingestion of client events and of producer facts into
+    ClickHouse, and `wa-api`, a Go read service behind the gateway (route `wa-api`, public prefix `/wa/api`) that
+    serves the reports from ClickHouse
 - `entitlement-api`
   - normalized authorization business truth; its in-service `reflector` role is the derived tuple writer into OpenFGA (the `entitlement-projector` service is retired)
 - `authz-openfga`
@@ -133,7 +135,7 @@ Read path:
 | 0 | `authz-openfga`, `authz-sidecar` | operator-supplied generation | `authz-openfga` `bootstrap` emits schema-2 runtime pins (six fields, including store, model, and generation; the generation is owned by `entitlement-api`); the `authz-admission` preflight refuses the sidecar start unless the transferred runtime pins and `hydration.json` (schema 3) pass (`authz-openfga: scripts/openfga/delivery.py:500-501,543`; `authz-sidecar: cmd/authz-admission/main.go:83-84`) | admitted pins |
 | 1 | gateway | protected request | sends `HEAD /internal/authz/check` with trusted headers (`authz-sidecar: internal/httpserver/server.go:51,62-64`) | check request |
 | 2 | `authz-sidecar` | trusted headers | sheds with 503 `REQUEST_SHED` at the decision bound; checks safety, model fence, project, principal, location, endpoint category, target, and store and model pins, refusing with 400, 401, 403, or 503 before any OpenFGA call (`internal/decision/engine.go:174-258`) | refusal, or a check |
-| 3 | `authz-sidecar` | pinned store and model | runs a read-only `HIGHER_CONSISTENCY` OpenFGA Check, or `ListObjects` plus `BatchCheck` for a location context; never writes tuples (`internal/decision/engine.go:259-307`) | 204 allow or 403 deny with `X-Authz-Decision-Id`, `X-Authz-Decision-Code`, `X-Authz-Model-Id` |
+| 3 | `authz-sidecar` | pinned store and model | runs a read-only OpenFGA Check, or `ListObjects` plus `BatchCheck` for a location context, at the consistency `26-request-time-authorization-openfga/30-sidecar-and-openfga-check.md` states; never writes tuples (`internal/decision/engine.go`) | 204 allow or 403 deny with `X-Authz-Decision-Id`, `X-Authz-Decision-Code`, `X-Authz-Model-Id` |
 
 Side flows:
 - Expansion: `POST /api/v1/admin/expansions/object-access` queues a job; the `entitlement-api` expansion-worker consumes `notif.retrieve_users`, expands group principals through `notif.expand_users` (the historical gRPC path to `auth` is deferred), and publishes `notif.recipient_chunks` when the job carries a notification id (`entitlement-api: internal/workers/expansion_worker.go:94-135`).
@@ -144,7 +146,7 @@ Side flows:
 
 Rules:
 - frontend clients call documented gateway-facing routes, not service-local routes discovered from backend repos
-- frontend clients must never generate or rely on trusted internal headers such as `X-Project-Id`, `X-User-Id`, `X-Access`, `X-User-Roles`, `X-User-Mobile`, `X-User-Fname`, `X-User-Lname`, or `X-Location-*`
+- frontend clients must never generate or rely on trusted internal headers such as `X-Project-Id`, `X-User-Id`, `X-Access`, `X-Access-Token-Id`, `X-User-Roles`, `X-Admin-Scopes`, `X-User-Mobile`, `X-User-Fname`, `X-User-Lname`, or `X-Location-*`
 - trusted headers belong to the gateway-to-service contract, not the public client contract
 - if a route is operational, frontend clients must not treat it as product behavior
 - if a route previously depended on the retired profile blob, move that client integration to the public auth or profile APIs instead of reviving `X-Profile`
@@ -269,10 +271,9 @@ of a fact; an operator correlating a log line to an event cannot join two differ
 and a cache key built from the storage id cannot be invalidated by any component that holds only the public
 identifier, so two services caching one tenant's data build two key spaces that never invalidate each other.
 
-This is a live violation, not a hypothetical: `auth`'s outbox envelope emits `"project_id": 42`
-(`app/Services/Messaging/RabbitMqOutboxPublisher.php:62-75`, asserted by
-`tests/Feature/OutboxRelayCommandTest.php:71-84`) while `entitlement-api` emits a UUIDv7 in the same field.
-Any consumer that reads both is reading two incompatible types under one name.
+A producer enforces this at the envelope, not by convention: `auth` builds `project_id` from the project's
+public id and refuses to publish an event whose project does not resolve to a UUIDv7
+(`auth: app/Support/Messaging/PublicEventEnvelopeValidator.php`, `app/Services/Messaging/OutboxService.php`).
 
 When no mapped row exists for an internal project id, the service omits the field entirely and emits
 `input.validation.failed` with a stable validation code naming the unmapped id. It must not emit `null` as
@@ -331,7 +332,9 @@ Response rules:
   spelling of one fact diverges the first time a service computes it from the row count instead; `type` is
   constant across every Ala keyset list and only invites clients to branch on it. Do not echo `limit`:
   the caller already knows its input and invalid input is rejected rather than silently changed.
-- `meta` may carry service-declared counters the route documents, such as `meta.counts`. It must not carry
+- `meta` may carry service-declared keys the route documents: counters such as `meta.counts`, and facts about
+  the page's scope or visibility such as Auth's `meta.mobile_included` and `meta.directory_scope` on the admin
+  user directory. It must not carry
   `total`, `total_pages`, `current_page`, `last_page`, or `per_page`: those are offset artifacts, and a
   client that reads them builds page-number navigation the service cannot serve.
 - A `links` object built from page numbers is not emitted for a keyset list. `links` stays available for
@@ -406,10 +409,13 @@ non-conforming even though its documentation is correct.
 Decision:
 - Public TLS terminates only at a dedicated platform SSL handler that is
   upstream of the `gateway` service (for example, Cloudflare, ArvanCloud, or
-  an equivalent edge node). The `gateway` service never terminates TLS.
+  an equivalent edge node). This is the default (`ingressTls.mode: edge`). The `gateway` carries one optional
+  direct TLS listener on `:8443`, off unless `GATEWAY_TLS_ENABLED` is exactly `true`
+  (`gateway: charts/gateway/values.yaml`, `docs/route-set/25-tls-cipher-policy.md`); it is a deploy choice for
+  an edge that cannot terminate TLS, not a second default.
 - The SSL handler forwards HTTP to `gateway`; `gateway` and all services
-  communicate over HTTP inside the trusted private zone. Neither `gateway` nor
-  services add TLS listeners, certificates, or TLS-termination sidecars.
+  communicate over HTTP inside the trusted private zone. No service adds a TLS
+  listener, certificate, or TLS-termination sidecar.
 - Direct public access to `gateway` and service origins must remain blocked;
   the separate SSL handler is the public ingress boundary. Any future TLS
   change belongs there and must not require `gateway` or internal services to

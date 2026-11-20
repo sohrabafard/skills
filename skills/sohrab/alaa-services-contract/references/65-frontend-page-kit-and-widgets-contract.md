@@ -1,6 +1,6 @@
 # Frontend Page Kit And Widgets Contract
 
-Use this file when building or consuming Page Kit, UI Kit, app-shell, or any widget in the clean-island package
+Use this file when building or consuming Page Kit, UI Kit, app-shell, or any widget in the workspace package
 families: defining a new widget or page package, wiring a widget into a host, deciding what a widget may own, or
 reviewing a change that touches `@alaa/page-*`, `@alaa/widgets-*`, `@alaa/forms`, `@alaa/crud`, `@alaa/model`,
 `@alaa/sanitize-html`, or `@alaa/app-shell`.
@@ -16,13 +16,14 @@ header stops being a widget and becomes a hidden piece of the host — untestabl
 
 - **Page Kit** (`@alaa/page-*`, `@alaa/widgets-*`) — the page-builder and widget system: schema, renderer, and the
   widget catalog.
-- **UI Kit** (`@alaa/forms`, `@alaa/crud`) — the clean-island form and CRUD building blocks.
+- **UI Kit** (`@alaa/forms`, `@alaa/crud`) — the form and CRUD building blocks.
 - **app-shell** (`@alaa/app-shell`) — the per-layout application shell.
 - **support** (`@alaa/model`, `@alaa/sanitize-html`, and similar) — focused single-responsibility packages that widgets
   depend on instead of duplicating heavy logic.
 
-These are isolated package lanes. They are not wired into the production app until a maintainer explicitly approves that
-migration phase (see "Island isolation" below).
+These are workspace packages of the client repository. The app consumes one as it consumes any other package: through
+its public entry or a documented subpath, from built `dist/` output (see "Consumption boundary" below). A family that
+is not built yet is adopted when its feature is built.
 
 ## Abstraction-first / contract-first
 
@@ -58,18 +59,13 @@ Rules:
 
 ## Consumption boundary (package hygiene)
 
-- Consume sibling packages through their public `dist`/entry exports and `link:../<package-name>` dependencies. Never
+- Consume sibling packages through their public exports and a `workspace:*` dependency (pnpm workspaces). Never
   import a sibling's `src/*`.
+- The root app imports a package's root or a documented subpath only, and consumes its built `dist/` output; it never
+  imports a package's `src/*` or a `dist` internal file. The client repository's `packages/AGENTS.md` owns these rules.
 - Keep `vue` and `quasar` as peer dependencies; do not bundle a second copy.
 - Preserve the asset contract: package CSS/assets must reach `dist/ssr/client/assets` through the bundling graph
   (import CSS from the package entry). Pair with `$alaa-mono-package` for boundary, dedupe, and asset rules.
-
-## Island isolation and migration gating
-
-- Do not wire these packages into legacy production `src/*`, `src-ssr/*`, `src-pwa/*`, Quasar boot, the router,
-  Vuex/Pinia, the service worker, root scripts, or legacy packages unless the task explicitly approves that migration.
-- Host consumption goes through the sanctioned clean-island host lane (`src/new/` behind a `/new/` prefix), feature by
-  feature, with explicit per-phase approval. The lane is additive and reversible.
 
 ## Security in widgets
 
@@ -101,16 +97,15 @@ Rules:
 - Bundling `vue`/`quasar` into a package, or shipping assets outside the bundling graph so they miss
   `dist/ssr/client/assets`.
 - Rendering untrusted HTML without the sanctioned sanitizer.
-- Wiring an island package into legacy `src/*`/boot/router/store/SW without explicit migration approval.
 
 ## Apply checklist
 
 - Public contract (props/events/types) defined and documented before internals.
 - Widget is props-in / events-out, owns no host singletons, fetches no data.
 - Data flows presentation → flow composable → store → SDK; no direct SDK/service calls from the widget.
-- Sibling consumption is `dist`/entry + `link:`; `vue`/`quasar` are peers; assets reach `dist/ssr/client/assets`.
+- Sibling consumption is public exports + `workspace:*`; `vue`/`quasar` are peers; assets reach `dist/ssr/client/assets`.
 - No trusted headers/tokens in widgets; raw HTML only via the sanctioned sanitizer.
-- SSR-safe and deterministic; no island wiring into legacy lanes without approval.
+- SSR-safe and deterministic.
 
 ## Companion routing
 

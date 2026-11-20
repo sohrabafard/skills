@@ -259,7 +259,7 @@ final readonly class TrustedActorContext
      */
     public function __construct(
         public string $projectId,
-        public int $userId,
+        public string $userId, // canonical lowercase UUIDv7 from X-User-Id
         public array $permissions,
         public ?string $mobile,
         public ?string $firstName,

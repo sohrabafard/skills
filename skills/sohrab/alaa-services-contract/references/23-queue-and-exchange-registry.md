@@ -54,9 +54,10 @@ the command topology; a publisher whose call site names only its own exchange is
 
 ## Service-owned topology deployment
 
-Each service owns an idempotent command for its RabbitMQ topology, declared as a pre-deploy job in its
-service deploy contract so release retries converge. Command names, job keys, and configuration keys are
-service-owned. If the deploy schema cannot express the job, stop that integration and report its owner
+Each service owns an idempotent command for its RabbitMQ topology, declared in its service deploy contract
+as the jobs `brokerTopology` and `brokerPolicyExport` so release retries converge: under `preDeployJobs` for
+a Laravel service, under `operatorJobs` for a Go service. Command names and configuration keys are
+service-owned. If the deploy schema cannot express a job, stop that integration and report its owner
 and blocker; invent no field and claim no running job.
 
 Expose ensure, verify, and policy-only admin export operations with an explicitly selected mode:
@@ -68,7 +69,7 @@ Expose ensure, verify, and policy-only admin export operations with an explicitl
   report policies as unverified and follow only an explicit service-owned exit contract. AMQP declarations
   or exit 0 never prove administrator policies match.
 
-For Auth's restricted-mode unreadable-policy exception and blocked job integration, read the
+For Auth's restricted-mode unreadable-policy exception, read the
 [Auth topology adoption snapshot](95-fleet-conformance.md).
 
 Export only policies as RabbitMQ definitions JSON and equivalent `rabbitmqctl set_policy` commands;
@@ -167,16 +168,16 @@ Every row carries exactly one status, and each means one thing:
 
 | Exchange | Owning service | Kind | Purpose | Publishes | Consumes | Status |
 |---|---|---|---|---|---|---|
-| `auth.events` | `auth` | event, topic | `auth` domain facts: sessions, tokens, profile changes | `auth` | any service that binds | `conforming` in code (`config/outbox.php:6` default), `non-conforming` in `.env.example:238`, which overrides it to `auth-profile.events` |
-| `content.events` | `content` | event, topic | `content` domain facts: course, set, content changes | `content` | any service that binds | `gap` — `content` publishes to an exchange literally named `events` (`app/Support/Content/RabbitMqIntegrationEventPublisher.php:19`, `.env.example:101`) |
-| `comment.events` | `comment` | event, topic | `comment` domain facts: comments, replies, likes, moderation | `comment` | any service that binds | `gap` — no exchange is configured at all (`config/queue.php:84` carries a queue name only) |
-| `entitlement.events` | `entitlement-api` | event, topic | grant and entitlement facts | `entitlement-api` | any service that binds | `gap` — not declared; no `entitlement-api` code publishes to it today (on `projector.commands` its only publication is the rule projection task; `internal/mq` also publishes the `notif.*` expansion commands) |
-| `wa.facts.dlx` | `wa` | event consumer dead-letter, direct | dead-lettered deliveries of WA's four `wa.<producer>.facts` queues; each `.dlq` is bound with its own queue's live keys, because the broker dead-letters a rejected message under its original routing key and a multi-key event queue has no single `.failed` key | broker, by policy | operator replay | `planned` (`wa: docs/contracts/wa/analytics-v1/messaging.md` §3); the WA topology command declares it |
+| `auth.events` | `auth` | event, topic | `auth` domain facts: sessions, tokens, profile changes | `auth` | any service that binds | `conforming` (`auth: config/outbox.php`, `OUTBOX_EXCHANGE` in `.env.example`) |
+| `content.events` | `content` | event, topic | `content` domain facts: course, set, content changes | `content` | any service that binds | `conforming` (`content: config/events.php`, `EVENT_EXCHANGE`) |
+| `comment.events` | `comment` | event, topic | `comment` domain facts: comments, replies, likes, moderation | `comment` | any service that binds | `conforming` (`comment-service: config/events.php`, `COMMENT_EVENTS_EXCHANGE`) |
+| `entitlement.events` | `entitlement-api` | event, topic | grant and entitlement facts | `entitlement-api` | any service that binds | `conforming` (`entitlement-api: internal/mq/events.go`; the grant reflection loop publishes to it) |
+| `wa.facts.dlx` | `wa` | event consumer dead-letter, direct | dead-lettered deliveries of WA's four `wa.<producer>.facts` queues; each `.dlq` is bound with its own queue's live keys, because the broker dead-letters a rejected message under its original routing key and a multi-key event queue has no single `.failed` key | broker, through each live queue's `x-dead-letter-exchange` argument | operator replay | `conforming` (`wa: wa-api/internal/infrastructure/brokertopology/model.go`); the WA topology command declares it |
 | `notification.commands` | `notification` | command, direct | the fleet's only cross-service ingress into `notification` | every producer service | `notification`; `notif` when it takes over a family | `conforming` |
 | `notification.commands.dlx` | `notification` | command dead-letter, direct | dead-lettered commands from the queues below | broker on nack | operator replay | `conforming` |
-| `projector.commands` (+ `projector.commands.dlx`) | `entitlement-api` | command, direct | rule projection tasks, routing key `rule_projection.task.v1`; the name keeps the retired projector prefix and is **live**: the in-service `reflector` consumes it (owner decision D-AP-12, 2026-10-31) | `entitlement-api` projection relay | `entitlement-api` `reflector` role | `conforming` (`entitlement-api: internal/mq/projection.go:16-19`); a deployed environment gets the topology from a broker administrator, and `ENTITLEMENT_API_PROJECTION_DECLARE_TASK_TOPOLOGY` is for tests and local only (`internal/mq/projection.go:149-151`) |
+| `projector.commands` (+ `projector.commands.dlx`) | `entitlement-api` | command, direct | rule projection tasks, routing key `rule_projection.task.v1`; the name keeps the retired projector prefix and is **live**: the in-service `reflector` consumes it (owner decision D-AP-12, 2026-10-31) | `entitlement-api` projection relay | `entitlement-api` `reflector` role | `conforming` (`entitlement-api: internal/mq/projection.go`); its `brokerTopology` operator job declares the topology |
 | `auth.commands` | `auth` | command, direct | `auth`'s own SMS lane commands; routing key = lane queue name | `auth` SMS outbox relay (`sms:relay`) | `auth` lane workers | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); internal: `auth` sends and receives; deployment-job status is in the [Auth topology adoption snapshot](95-fleet-conformance.md) |
-| `auth.commands.dlx` | `auth` | command dead-letter, direct | dead-lettered SMS lane commands, routing key `<lane>.failed` | broker on nack, by policy | operator replay | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); the command owns declarations and policies; contract-job integration is blocked by the migrate-only deploy schema under `alaa-csmd`, as recorded in the [Auth topology adoption snapshot](95-fleet-conformance.md); no deployment proof |
+| `auth.commands.dlx` | `auth` | command dead-letter, direct | dead-lettered SMS lane commands, routing key `<lane>.failed` | broker on nack, by policy | operator replay | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); the command owns declarations and policies and runs as the `brokerTopology` pre-deploy job (`auth: deploy/service.yaml`); deployment proof is in the [Auth topology adoption snapshot](95-fleet-conformance.md) |
 | `<service>.commands` for `content`, `comment`, `wa`, and other services for inbound cross-service work | each service | command, direct | inbound work another service requires this service to do | the requesting service | the owning service | `gap` — only `notification` and `entitlement-api` (the `reflector` task queue) accept commands today, so every other cross-service instruction is either an HTTP call or absent |
 
 Retired names, removed from this registry 2026-11-01. Never recreate, bind or consume them:
@@ -185,9 +186,12 @@ Retired names, removed from this registry 2026-11-01. Never recreate, bind or co
 `entitlement.reconciliation` with their `.retry` and `.dlq` legs (legacy path gone at AP-6 closure, D-AP-10;
 `entitlement-api: internal/mq/topology.go:14-18` manages only `notif.retrieve_users`).
 
-One broker user per service (owner decision D-AP-13, 2026-10-31): `entitlement-api` connects with one
+One runtime broker user per service (owner decision D-AP-13, 2026-10-31): `entitlement-api` connects with one
 `RABBITMQ_URL` user for every role, and RabbitMQ TLS and credentials are the trust boundary. A registry row never
-requires a per-role user or `user_id` identity check.
+requires a per-role user or `user_id` identity check. A service whose runtime user only consumes adds one
+topology user for its topology job: `wa` runs as `wa`, which may only read its four fact queues, and declares
+through `wa_topology`, which holds the `policymaker` tag. Deploy owns the user table and each user's
+configure, write and read patterns (`deploy: scripts/up-infra-local.sh`, `BROKER_USERS`).
 
 ## Registry: queues
 
@@ -207,10 +211,11 @@ requires a per-role user or `user_id` identity check.
 | `auth.jobs.sms_control` (+ `.dlq`) | `auth` | internal job | campaign preparation, reconciliation lookups, delivery-status polls; `max-length` 100000 on the `.dlq` (owner decision 2026-10-21, F25) | `auth` through `auth.commands` | `auth` `worker-sms-control` | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`); deployment-job status: [Auth topology adoption](95-fleet-conformance.md) |
 | `auth.jobs.sms_bale` (+ `.dlq`) | `auth` | internal job | Bale Safir sends, a bulkhead apart from the Magfa lanes; lane policy `message-ttl` 900000 ms (owner decision 2026-10-21, F25), and `max-length` 100000 on the `.dlq` | `auth` through `auth.commands` | `auth` `worker-sms-bale` | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`); the command declares both policies; deployment-job status: [Auth topology adoption](95-fleet-conformance.md) |
 | `sms` | `auth` | internal job | legacy Mediana notification jobs left from before the Magfa cutover; each now fails with `MEDIANA_DELIVERY_DISABLED` | none since the cutover | `auth` `worker-sms` | `non-conforming` — a bare name in a shared vhost (`runtime/service.runtime.env:129`); retire it with `worker-sms` once it is drained, never add a publisher |
-| `comment.jobs.outbox` | `comment` | internal job | `comment`'s own outbox relay job | `comment` | `comment` | `gap` — the queue is named `events` today (`config/queue.php:84`, `.env.example:128`) |
-| `content.jobs.outbox` | `content` | internal job | `content`'s own outbox relay job | `content` | `content` | `gap` — the queue is named `events` today (`.env.example:101`) |
-| `content.jobs.progress` | `content` | internal job | learner-progress processing | `content` | `content` | `gap` — the queue is named `progress` today (`.env.example:103`) |
-| `content.jobs.controlled_ops` | `content` | internal job | controlled-operations execution | `content` | `content` | `gap` — the queue is named `controlled-ops` today (`.env.example:109`) |
+| `comment.jobs.outbox` | `comment` | internal job | `comment`'s own outbox relay job | `comment` | `comment` | `gap` — the queue is named `comment-events` today (`comment-service: config/events.php`, `EVENT_QUEUE`) |
+| `content.jobs.outbox` | `content` | internal job | `content`'s own outbox relay job | `content` | `content` | `gap` — the queue is named `content-events` today (`content: config/events.php`, `EVENT_QUEUE`) |
+| `content.jobs.progress` | `content` | internal job | learner-progress processing | `content` | `content` | `gap` — the queue is named `progress` today (`content: .env.example`, `CONTENT_PROGRESS_QUEUE`) |
+| `content.jobs.controlled_ops` | `content` | internal job | controlled-operations execution | `content` | `content` | `gap` — the queue is named `controlled-ops` today (`content: .env.example`, `CONTROLLED_OPS_QUEUE`) |
+| `content.jobs.ratings` | `content` | internal job | rating aggregation sweep, kept apart so it never starves other jobs | `content` | `content` | `gap` — the queue is named `ratings` today (`content: config/ratings.php`, `RATING_QUEUE`) |
 | `content.jobs.default` | `content` | internal job | unclassified Laravel jobs | `content` | `content` | `gap` — the queue is named `default` today (`.env.example:179`) |
 | `notification.jobs.sms` | `notification` | internal job | legacy `notifications.consume` work during the migration window | `notification` | `notification` | `gap` — the queue is named `sms` today (`config/queue.php:80`) |
 | `notif.notification.command.sms.send_message.v1` | `notif` | command | `notif`'s shadow queue on the existing `notification.commands` exchange | any producer | `notif` | `planned` (`notif-service-go-architecture.md:255-262`) |
@@ -219,10 +224,16 @@ requires a per-role user or `user_id` identity check.
 | `notif.notification.command.user_projection.upsert.v2` | `notif` | command | project-scoped, location-aware projection | any producer | `notif` | `planned` |
 | `notif.notification.command.news.broadcast.v1` | `notif` | command | news broadcast dispatch | `news` | `notif` | `planned` |
 | `notif.notification.command.news.broadcast_cancel.v1` | `notif` | command | cancel a news broadcast | `news` | `notif` | `planned` |
-| `wa.auth.facts` (+ `.dlq`) | `wa` | event consumer | registration, login and user-membership facts and the snapshot markers for WA analytics; bound to `auth.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `auth` outbox relay | WA Vector `amqp` source | `planned` (`wa: docs/contracts/wa/analytics-v1/messaging.md` §3); declared and bound by the WA topology command before the producer publishes |
-| `wa.content.facts` (+ `.dlq`) | `wa` | event consumer | catalog, goal, completion, rating and favorite facts and the snapshot markers for WA analytics; bound to `content.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `content` outbox relay | WA Vector `amqp` source | `planned` (`wa: docs/contracts/wa/analytics-v1/messaging.md` §3); declared and bound by the WA topology command before the producer publishes |
-| `wa.comment.facts` (+ `.dlq`) | `wa` | event consumer | comment, question, note and reaction facts and the snapshot markers for WA analytics; bound to `comment.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `comment` outbox relay | WA Vector `amqp` source | `planned` (`wa: docs/contracts/wa/analytics-v1/messaging.md` §3); declared and bound by the WA topology command before the producer publishes |
-| `wa.entitlement.facts` (+ `.dlq`) | `wa` | event consumer | grant revision facts reflected to WA and the snapshot markers for WA analytics; bound to `entitlement.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `entitlement-api` relay role | WA Vector `amqp` source | `planned` (`wa: docs/contracts/wa/analytics-v1/messaging.md` §3); declared and bound by the WA topology command before the producer publishes |
+| `wa.auth.facts` (+ `.dlq`) | `wa` | event consumer | registration, login and user-membership facts and the snapshot markers for WA analytics; bound to `auth.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `auth` outbox relay | WA Vector `amqp` source | `conforming` (`wa: wa-api/internal/infrastructure/brokertopology/model.go`, `wa: vector/wa-projection.yaml`); a quorum queue with delivery limit 20, declared and bound by the WA topology command before the producer publishes |
+| `wa.content.facts` (+ `.dlq`) | `wa` | event consumer | catalog, goal, goal-achievement and completion facts and the snapshot markers (Content publishes no rating or favorite fact) for WA analytics; bound to `content.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `content` outbox relay | WA Vector `amqp` source | `conforming` (`wa: wa-api/internal/infrastructure/brokertopology/model.go`, `wa: vector/wa-projection.yaml`); a quorum queue with delivery limit 20, declared and bound by the WA topology command before the producer publishes |
+| `wa.comment.facts` (+ `.dlq`) | `wa` | event consumer | comment, question, note and reaction facts and the snapshot markers for WA analytics; bound to `comment.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `comment` outbox relay | WA Vector `amqp` source | `conforming` (`wa: wa-api/internal/infrastructure/brokertopology/model.go`, `wa: vector/wa-projection.yaml`); a quorum queue with delivery limit 20, declared and bound by the WA topology command before the producer publishes |
+| `wa.entitlement.facts` (+ `.dlq`) | `wa` | event consumer | grant revision facts reflected to WA and the snapshot markers for WA analytics; bound to `entitlement.events` with the exact `message_type` keys listed in the WA contract, never a wildcard | `entitlement-api` relay role | WA Vector `amqp` source | `conforming` (`wa: wa-api/internal/infrastructure/brokertopology/model.go`, `wa: vector/wa-projection.yaml`); a quorum queue with delivery limit 20, declared and bound by the WA topology command before the producer publishes |
+
+First boot of the WA store: each producer replays a full snapshot of its facts through its own exchange,
+started by the operator or the deploy step with that producer's own command, one producer at a time in the
+order `auth`, `content`, `comment`, `entitlement-api`. WA never calls a producer. A run is rerunnable,
+because WA deduplicates on `payload.fact_id`. `wa: docs/contracts/wa/analytics-v1/projection-facts.md` owns the
+fact shape and the completion check.
 
 Not rows, verified 2026-10-10:
 - `authz-sidecar` uses no broker: a synchronous HTTP checker with no AMQP module (`authz-sidecar: go.mod:5-22`, `internal/httpserver/server.go:51-55`).

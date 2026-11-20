@@ -89,6 +89,7 @@ their own logical database or instance.
 | `entitlement:explain-user:v1:<project_id>:<project_version>:<request_hash>` | same file `:30,151` | Explain-user result | as above | as above | gap: `entitlement-api:<env>:<project_id>:explain-user:<project_version>:<request_hash>:v1` |
 | `entitlement:effective:v1:<project_id>:<project_version>:<scope>:<subject_hash>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:<cursor_part>` | entitlement-api `internal/effectiveaccess/service.go:349-358` | Effective-access page | min(`EFFECTIVE_ACCESS_CACHE_TTL` 60 s, cursor expiry, next validity boundary) (`:360-373`) | As above | gap: `entitlement-api:<env>:<project_id>:effective:<project_version>:...:v1` |
 | `entitlement-api:<env>:<project_id>:effective-first:<scope>:<subject_hmac>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:v1` | entitlement-api `internal/effectiveaccess/first_page_cache.go` | API self-effective course first page, limit 100 | `EFFECTIVE_ACCESS_CACHE_TTL` (default 60 s), capped at cursor expiry and the next grant validity boundary | Cached snapshot version must match PostgreSQL after GET. TTL removes expired values. | live |
+| `wa-api:<env>:<project_id>:reports:<route>:<sha256>:v1` | wa `wa-api/internal/infrastructure/httpapi/reportcache.go` | One authorized `/api/v1/reports` answer for a preset period or for today; `<sha256>` covers the caller's scopes and every answer-changing input. Member routes, custom periods and failed, degraded or timed-out answers are never stored. `<app>` is `wa-api`, the workload, although the service is `wa` | `WA_API_REPORT_CACHE_TTL_PRESETS` (default 60 m) for the 7, 30 and 90 day presets; `WA_API_REPORT_CACHE_TTL_TODAY` (default 60 s); each within 1 s to 24 h or boot fails | TTL only | live |
 | `news:corpus:v2:<project_id>:<corpus_version>` | news `internal/infrastructure/rediscache/corpus.go:183-184` | Published corpus | `NEWS_CORPUS_CACHE_TTL`, default 15 s (`corpus.go:69-70`) | Version shard bump | gap: `news:<env>:<project_id>:corpus:<corpus_version>:v2` |
 | `news:corpus:s<shard>:version` | news `internal/application/port/ports.go:51-60` | Corpus version counter, 16 shards | none: persistent by kit design | `INCR` post-commit on every write | gap: no TTL; target `news:<env>:corpus:s<shard>:version` (the kit requires the `:version` suffix, alaa-go-chi `rediskit/invalidator.go:23`) |
 | `news:unread:<project_id>:<user_id>` | news `internal/application/port/ports.go:22-27` | Viewer unread count | 30 s | Deleted on the viewer's read (`command/view.go:64`) | gap: `news:<env>:<project_id>:unread:<user_id>:v1` |
@@ -126,8 +127,12 @@ their own logical database or instance.
 | `authz-sidecar:<env>:redis-mode-lease:v1` | `authz-sidecar: internal/decisioncache/keys.go:24,180-182`; `cache.go:20-33,507-530` | Marker that a redis-mode replica ran; an absent marker triggers the global-token rotation | 30 s, refreshed every 10 s | TTL | live (cache database 0) |
 | `authz-sidecar:<env>:<project_id>:clear-cooldown:project:v1`, `authz-sidecar:<env>:<project_id>:clear-cooldown:<scope>:<subject_hmac>:v1` (`<scope>` is `subject` or `decision`) | RFC 0007 §6.6 `:243`; `authz-sidecar: internal/decisioncache/keys.go:25-26,160-178`; `clear.go:53-54,187-212` | Project or subject clear cooldown (a limiter: limiter database, not the cache database; RFC 0007 §8 Eviction), `SET NX PX`; unlinked early when a clear is shed | 60 s project, 5 s subject and decision | TTL, or early release | live (limiter database `AUTHZ_SIDECAR_DECISION_CACHE_REDIS_LIMITER_DB`, default 1, never 0: `internal/config/decision_cache_clear.go:28-29,72`; `redis.go:71-79`) |
 
-Services with no Redis key found: `entitlement-spoa`, `gateway`, `wa`, `notif`,
+Services with no Redis key found: `entitlement-spoa`, `gateway`, `notif`,
 `tusd`. `ticket` has an emptied working tree at `dfbe181` ("remove all to migrate to golang ticket service").
+
+The `wa-api` report cache has one switch: `WA_API_REPORT_CACHE=false` turns it off while `REDIS_URL` stays set,
+and a blank `REDIS_URL` also keeps it off. While the cache is off `wa-api` forces `WA_API_REPORT_SNAPSHOTS` off at
+boot. A Redis failure never fails a read: `wa-api` computes the answer.
 
 ## Owner decisions
 
@@ -151,4 +156,6 @@ Register `292b831` (`entitlement-api: docs/decisions/mesh-145d79be-decision-regi
 - Redis topology: one shared instance today. If a cluster is adopted, a service needing multi-key reads raises a
   co-location request here; RFC 0007 reads switch to pipelined GETs. Until then no `{}` hash tag is allowed beyond the
   exception in `Fleet bindings of the shape`.
-- No ACL user with a `~<app>:*` pattern exists in the deploy repository yet.
+- Deploy creates one ACL user with a `~<app>:*` pattern so far: `wa_api` on `~wa-api:*`, limited to `GET`, `SET`,
+  `EXPIRE` and `PING` (`deploy: docker-compose-dev-only-infra.yaml`, enabled by `WA_REDIS_PASSWORD`). Every other
+  service still connects with the shared credentials.

@@ -243,18 +243,20 @@ platform dashboards.
 
 | Metric | Type | Owner | Measures | Evidence |
 |---|---|---|---|---|
-| `alaa_auth_login_attempts_total` | counter | `auth` | login attempts | `app/Support/Observability/MetricsRegistry.php:230` |
-| `alaa_auth_login_failures_total` | counter | `auth` | failed logins | `MetricsRegistry.php:231` |
-| `alaa_auth_token_issued_total` | counter | `auth` | access tokens issued | `MetricsRegistry.php:232` |
-| `alaa_auth_token_refreshed_total` | counter | `auth` | successful refreshes | `MetricsRegistry.php:233` |
-| `alaa_auth_token_refresh_failures_total` | counter | `auth` | failed refreshes | `MetricsRegistry.php:234` |
-| `alaa_auth_totp_step_up_total` | counter | `auth` | TOTP step-up challenges completed | `MetricsRegistry.php:235` |
-| `alaa_auth_totp_step_up_failures_total` | counter | `auth` | failed TOTP step-ups | `MetricsRegistry.php:236` |
-| `alaa_auth_messaging_campaign_deliveries_total` | counter | `auth` | campaign delivery rows reaching a final status, by `channel` (`sms`, `bale`) and `outcome` (`accepted`, `failed`, `skipped`, `cancelled`, `unknown`) | `app/Support/Observability/MetricsRegistry.php:309` |
-| `alaa_gateway_totp_proof_verifications_total` | counter | `gateway` | TOTP step-up proof verifications, by outcome | registered ahead of emission; labels and production path below |
+| `alaa_auth_login_attempts_total` | counter | `auth` | login attempts | `app/Support/Observability/MetricsRegistry.php` |
+| `alaa_auth_login_failures_total` | counter | `auth` | failed logins | `MetricsRegistry.php` |
+| `alaa_auth_token_issued_total` | counter | `auth` | access tokens issued | `MetricsRegistry.php` |
+| `alaa_auth_token_refreshed_total` | counter | `auth` | successful refreshes | `MetricsRegistry.php` |
+| `alaa_auth_token_refresh_failures_total` | counter | `auth` | failed refreshes | `MetricsRegistry.php` |
+| `alaa_auth_totp_step_up_total` | counter | `auth` | TOTP step-up challenges completed | `MetricsRegistry.php` |
+| `alaa_auth_totp_step_up_failures_total` | counter | `auth` | failed TOTP step-ups | `MetricsRegistry.php` |
+| `alaa_auth_messaging_campaign_deliveries_total` | counter | `auth` | campaign delivery rows reaching a final status, by `channel` (`sms`, `bale`) and `outcome` (`accepted`, `failed`, `skipped`, `cancelled`, `unknown`) | `app/Support/Observability/MetricsRegistry.php` |
+| `alaa_auth_otp_sms_issued_total` | counter | `auth` | OTP SMS messages issued, by `purpose` and `project` | `app/Services/Auth/AuthService.php`, listed in `MetricsRegistry.php` |
+| `alaa_gateway_totp_proof_verifications_total` | counter | `gateway` | TOTP step-up proof verifications, by outcome | emitted by the gateway's Vector pipeline; labels and production path below |
 | `alaa_content_requests_total` | counter | `content` | content requests served | emitted in `content` |
 | `alaa_content_access_denied_total` | counter | `content` | content access denials | emitted in `content` |
 | `alaa_content_filter_executions_total` | counter | `content` | filter-pipeline executions | emitted in `content` |
+| `alaa_outbox_failed_depth` | gauge | `content` | outbox rows in the failed state | `content: app/Support/Observability/MetricNames.php` |
 | `alaa_video_playback_authorizations_total` | counter | `content`, `vod` | playback authorization decisions | emitted in `content` |
 | `alaa_controlled_operations_total` | counter | `content`, via the shared controlled-ops package | controlled operations started | emitted in `content` |
 | `alaa_controlled_operation` | gauge | same | controlled operations currently running | emitted in `content` |
@@ -263,15 +265,27 @@ platform dashboards.
 | `alaa_controlled_operation_progress_updates_total` | counter | same | progress updates emitted | emitted in `content` |
 | `alaa_controlled_operation_retries_total` | counter | same | controlled-operation retries | emitted in `content` |
 | `alaa_controlled_operation_totp_bypass_total` | counter | same | TOTP bypasses taken on a controlled operation | emitted in `content` |
-| `alaa_comment_created_total` | counter | `comment` | comments created | `app/Support/Observability/MetricCatalog.php:112` |
-| `alaa_comment_deleted_total` | counter | `comment` | comments deleted | `MetricCatalog.php:117` |
-| `alaa_comment_moderation_actions_total` | counter | `comment` | moderation actions | `MetricCatalog.php:122` |
+| `alaa_comment_created_total` | counter | `comment` | comments created | `app/Support/Observability/MetricCatalog.php:239` |
+| `alaa_comment_deleted_total` | counter | `comment` | comments deleted | `MetricCatalog.php:244` |
+| `alaa_comment_moderation_actions_total` | counter | `comment` | moderation actions | `MetricCatalog.php:249` |
 | `alaa_ticket_created_total` | counter | `ticket` | tickets created | contract-declared |
 | `alaa_ticket_reply_created_total` | counter | `ticket` | ticket replies created | contract-declared |
 | `alaa_ticket_status_changed_total` | counter | `ticket` | ticket status transitions | contract-declared |
-| `alaa_watch_events_ingested_total` | counter | `wa` | watch events ingested | contract-declared |
-| `alaa_watch_ingest_failures_total` | counter | `wa` | ingest failures | contract-declared |
-| `alaa_watch_pipeline_backpressure_total` | counter | `wa` | pipeline backpressure events | contract-declared |
+| `alaa_wa_ingest_batches_received_total`, `alaa_wa_ingest_batches_rejected_total`, `alaa_wa_ingest_events_total`, `alaa_wa_ingest_events_rejected_total`, `alaa_wa_ingest_events_unmatched_total`, `alaa_wa_ingest_event_type_unknown_total`, `alaa_wa_ingest_business_event_invalid_total`, `alaa_wa_ingest_identifier_format_invalid_total`, `alaa_wa_ingest_segment_span_invalid_total` | counter | `wa` (Vector ingest) | batches and events received, rejected, unmatched or flagged at ingest; no labels | `wa: vector/wa-vector.yaml`, `docs/observability/wa-metrics-catalog/20-ingest-series.md` |
+| `alaa_wa_sink_events_written_total`, `alaa_wa_sink_write_errors_total`, `alaa_wa_sink_buffer_discarded_events_total`, `alaa_wa_sink_request_discarded_events_total`, `alaa_wa_sink_terminal_failure_notifications_total` | counter | `wa` (Vector ingest) | ClickHouse sink writes, write errors, discards and terminal failures, by `table` | `wa: docs/observability/wa-metrics-catalog/30-sink-series.md` |
+| `alaa_wa_sink_buffer_events`, `alaa_wa_sink_buffer_bytes` | gauge | `wa` (Vector ingest) | sink buffer occupancy, by `table` | same |
+| `alaa_wa_sink_write_duration_seconds` | histogram | `wa` (Vector ingest) | ClickHouse sink write duration, by `table` | same |
+| `alaa_wa_projection_deliveries_received_total`, `alaa_wa_projection_facts_accepted_total`, `alaa_wa_projection_fields_dropped_total` | counter | `wa` (projection intake) | producer deliveries read, facts accepted and payload fields stripped, by `source` (`auth`, `content`, `comment`, `entitlement`) | `wa: vector/wa-projection.yaml`, `docs/observability/wa-metrics-catalog/80-projection-intake-series.md` |
+| `alaa_wa_projection_facts_rejected_total` | counter | `wa` (projection intake) | deliveries rejected and acknowledged, by `source` and `reason` (`envelope`, `trust`, `unknown_type`, `payload`, `identifier`, `future_time`) | same |
+| `alaa_wa_projection_fact_lag_seconds` | histogram | `wa` (projection intake) | receipt time minus `occurred_at` of live facts, by `source` | same |
+| `alaa_wa_projection_sink_events_written_total`, `alaa_wa_projection_sink_write_errors_total`, `alaa_wa_projection_sink_discarded_events_total` | counter | `wa` (projection intake) | projection sink writes, errors and discards, by `table` | same |
+| `alaa_wa_projection_sink_buffer_events` | gauge | `wa` (projection intake) | projection sink buffer occupancy, by `table` | same |
+| `alaa_wa_report_winner_mismatches` | gauge | `wa` (operator probe) | raw report winners that differ from the stored ones; no labels | `wa: scripts/check_report_winners.sh` |
+| `alaa_reports_memo_reads_total` | counter | `wa` (`wa-api`) | report lookups of the in-process generation memo, by `result` (`hit`, `miss`) | `wa: wa-api/internal/observability/serving.go` |
+| `alaa_reports_warm_dropped_total` | counter | `wa` (`wa-api`) | warm-set reads dropped because a cycle could not start them within one generation | same |
+| `alaa_reports_cache_reads_total` | counter | `wa` (`wa-api`) | report answer cache lookups, by `route` and `result` (`hit`, `miss`, `bypass`); the per-route split of the kit's Redis cache read counter | same |
+| `alaa_reports_cache_unstored_total` | counter | `wa` (`wa-api`) | answers computed after a miss and not stored, by `reason` (`degraded`, `unsettled`, `oversize`) | same |
+| `alaa_reports_snapshot_reads_total` | counter | `wa` (`wa-api`) | report reads after selecting a snapshot generation, by `result` (`hit`, `fallback`) | same |
 | `alaa_entitlement_grant_mutations_total` | counter | `entitlement-api` (api, HTTP and gRPC) | grant create, update, revoke | owed rename of `entitlement_grant_mutations_total` (`metrics.go:123`) |
 | `alaa_entitlement_access_queries_total` | counter | `entitlement-api` (api) | access queries served | owed rename of `entitlement_access_queries_total` (`metrics.go:130`) |
 | `alaa_entitlement_expansion_duration_seconds` | histogram | `entitlement-api` (expansion-worker; not exposed) | audience-expansion duration | owed rename of `entitlement_expansion_duration_seconds` (`metrics.go:181`) |
@@ -357,8 +371,6 @@ reuse the name for a different measurement; it does not mean the metric exists.
 | Metric | State | Note |
 |---|---|---|
 | `alaa_auth_token_validation_failed_total` | reserved | Named by this contract before the registry existed; `auth` does not emit it. Either `auth` emits it or the row is removed through the deprecation procedure. Do not build an alert on it. |
-| `alaa_requests_deadline_exhausted_total` | owed by every service | No service computes the request deadline yet, so no service emits this counter. A permanent zero on it means one of two things and the operator must distinguish them: nobody honours the deadline, or the budget is so generous nothing ever reaches it. |
-| `alaa_gateway_totp_proof_verifications_total` | owed by `gateway` | Registered ahead of emission, which is the order this file requires. On 2026-07-29 the gateway's `observability/vector/gateway-vector.yaml` carries no `log_to_metric` transform and its only `prometheus_exporter` sink exports Vector's own internal metrics, so the series does not exist. A missing series means "the transform is not built", not "no proof was rejected"; build no alert on it until the transform lands. |
 
 ## Names that exist today and are non-conforming
 
@@ -371,23 +383,18 @@ reading a neighbour's code does not copy the wrong spelling.
 | `entitlement_http_shed_total` | `entitlement-api` api, `internal/observability/metrics.go:101`; label `reason` (`overloaded`, `deadline_exceeded`) | owed rename; no conforming shed family is registered yet, so propose one before renaming |
 | `entitlement_grpc_requests_total`, `entitlement_grpc_request_duration_seconds` | `entitlement-api` api gRPC listener, `metrics.go:108,115` | `alaa_dependency_requests_total` and `alaa_dependency_request_duration_seconds` with a `dependency` label, or registered `alaa_grpc_*` rows if the gRPC surface needs its own family |
 | `entitlement_mq_publish_total`, `entitlement_mq_publish_duration_seconds`, `entitlement_mq_consume_total`, `entitlement_mq_retry_total` | `entitlement-api`, `metrics.go:137-159`; publish in api and projection-worker, consume in projection-worker; retry only in expansion-worker, not exposed | `alaa_queue_messages_published_total`, `alaa_queue_message_duration_seconds`, `alaa_queue_messages_consumed_total`, `alaa_queue_retries_total` |
-| `entitlement_outbox_events_total`, `entitlement_outbox_retry_delay_seconds` | `entitlement-api` outbox-publisher, `metrics.go:166,173`; not exposed | `alaa_outbox_published_total`; the retry-delay histogram registers its own `alaa_outbox_retry_delay_seconds` row when it is kept |
-| `entitlement_outbox_pending_count` (gauge) | `entitlement-api` api, `internal/observability/metrics_collectors.go:19` | `alaa_outbox_depth` |
 | `entitlement_expansion_jobs_total` (gauge of expansion jobs by `job_type`, `result`) | `entitlement-api` api, `metrics_collectors.go:52` | unmapped; a gauge cannot carry `_total`, and no registered name exists yet |
 | `entitlement_mq_queue_depth`, `entitlement_mq_dlq_depth` (gauges of ready depth per live queue and per `.dlq`) | `entitlement-api` api and projection-worker, `metrics_collectors.go:98,104` | unmapped; no registered name exists yet. The `entitlement.reconciliation` series is that queue's only backlog signal |
 | `authz_sidecar_authz_requests_total`, `authz_sidecar_authz_request_duration_seconds`, `authz_sidecar_authz_requests_in_flight` | `authz-sidecar`, `internal/observability/metrics.go:52-72` | the `alaa_http_*` baseline names above; the sidecar already emits a conforming `alaa_http_requests_in_flight` for admitted requests only (`metrics.go:110-116`) |
 
 `entitlement-api` gap: only the api and projection-worker roles build a registry and serve `/metrics`. The
-outbox-publisher and expansion-worker roles build none, so every family marked "not exposed" above records
-nothing, and renaming it changes nothing observable until those roles expose `/metrics`
-(`entitlement-api: internal/app/outbox_runtime.go:14-55`, `internal/app/expansion_runtime.go:61-110`).
+expansion-worker role builds none, so every family marked "not exposed" above records nothing, and renaming
+it changes nothing observable until that role exposes `/metrics`
+(`entitlement-api: internal/app/expansion_runtime.go`). The legacy outbox relay and its `entitlement_outbox_*`
+series are removed.
 Neither `entitlement-api` (`internal/observability/metrics.go:81`) nor `authz-sidecar`
 (`internal/observability/metrics.go:35,119-129`) registers the Go runtime or process collectors the Worker and
 runtime section expects.
-| `alaa_http_request_errors_total` | `comment`, `MetricCatalog.php:29` | `alaa_http_request_failures_total` |
-| `alaa_queue_jobs_total`, `alaa_queue_job_duration_seconds` | `comment`, `MetricCatalog.php:60,65` | `alaa_queue_messages_consumed_total`, `alaa_queue_message_duration_seconds` |
-| `alaa_outbox_events_total`, `alaa_outbox_pending_total`, `alaa_outbox_failed_total`, `alaa_outbox_lag_seconds` | `comment`, `MetricCatalog.php:71-89` | `alaa_outbox_published_total`, `alaa_outbox_depth`, `alaa_outbox_publish_failures_total`, `alaa_outbox_oldest_age_seconds` |
-| `alaa_content_outbox_events_published_total`, `alaa_content_outbox_publish_failures_total` | `content` | `alaa_outbox_published_total`, `alaa_outbox_publish_failures_total` |
 
 ## The mechanical check, and what it cannot reach
 
@@ -410,9 +417,9 @@ runtime is already available:
   rather than in each service, per the kit-prefix rule above.
 - Laravel services with a metric-name catalogue class — `comment`'s `MetricCatalog.php`, `auth`'s
   `MetricsRegistry.php` — can assert in a test that every name the catalogue declares matches
-  `^alaa_[a-z0-9]+(_[a-z0-9]+)*$` and appears in a committed copy of the registered set. `content` and
-  `entitlement-api` have no single catalogue file, so they need one before the check can be written; that is
-  a prerequisite, not an excuse.
+  `^alaa_[a-z0-9]+(_[a-z0-9]+)*$` and appears in a committed copy of the registered set. `content` has
+  `app/Support/Observability/MetricNames.php` for the same test. `entitlement-api` has no single catalogue
+  file, so it needs one before the check can be written; that is a prerequisite, not an excuse.
 
 Until those land, the fleet half of this registry is enforced by review, and review is why the drift table
 above exists.

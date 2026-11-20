@@ -9,7 +9,8 @@ existing permission on a new route.
 - **Capability**: what a grant gives on an object, for example viewing or preview.
 - **Effect**: `allow` or `deny`. It is independent of the capability.
 - **Grant**: recipient, object, capability, effect, validity and reason. `allow` and
-  `deny` are the two effects of one capability, never two kinds of grant.
+  `deny` are the two effects of one capability, never two kinds of grant. Validity is the
+  half-open window `[valid_from, valid_until)`: the start is inclusive and the end exclusive.
 - **Final permission**: the `can_*` relation a route checks.
 
 Access to learning objects comes from grants only. A role never gives it;
@@ -45,13 +46,16 @@ permissioned, and allocate it through `/alaa-permission-generator`.
   `can_preview` includes `can_view`.
 - A grant on the object type `project` reaches every course, set and content of that
   project through the model's `from project` inheritance.
+- A registry entry names relations; the tuples stay revision based (subject, link and retire marker, with
+  `same_project` on the link and `not_expired` on a temporary subject). `10-model-and-tuple-flow.md` owns
+  that shape.
 - A grant to a location is one grant whose recipient is the location. Membership is
   resolved at check time from the request's location context
   (`30-sidecar-and-openfga-check.md`, *Location context*); nothing is expanded per user.
 
 ### Source owners
 
-- Model: authz-openfga `<repo>/platform/openfga/modules/*.fga` listed in `<repo>/fga.mod`; `<repo>/platform/openfga/model.fga`
+- Model: authz-openfga `<repo>/platform/openfga/modules/*.fga` listed in `<repo>/platform/openfga/fga.mod`; `<repo>/platform/openfga/model.fga`
   is assembled from them by `<repo>/scripts/openfga/assemble_model.py`.
 - Denial reason class: the sidecar answers it in the `X-Authz-Denial-Reason-Class` header; the gateway puts it in the
   403 body as `error.meta.reason_class`.

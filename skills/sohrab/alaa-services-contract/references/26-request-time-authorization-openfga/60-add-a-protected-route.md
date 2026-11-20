@@ -26,7 +26,8 @@ In `gateway` (the route surface):
    route groups are defined (the overlays define none): `name`, `enabled: true`,
    `enforcer: sidecar`, `method`, `publicPathPattern`, an anchored `publicPathRegex`
    that captures the resource id, `captures`, `endpointCategory` (matching step 2),
-   and `identityMode`.
+   and `identityMode`. A `set` target also captures `parentCourseId`; a `content` target
+   captures `parentCourseId` and `parentSetId` (`20-gateway-route-and-object-id.md`).
 5. For `canonical_from_param`: get `captures` right. The chart renders the route
    groups' patterns and captures into `GATEWAY_AUTHZ_ROUTE_CAPTURES`, and the generic
    Lua extractor `extract_public_path_context` in `haproxy/lua/authz-sidecar.lua` reads

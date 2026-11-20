@@ -83,7 +83,7 @@ Read a file below when the task needs an item its entry names, or when its entry
 - `24-metric-registry.md`
   - The `alaa_` prefix rule and naming grammar, the complete registry of every metric name with its type, labels, and owning service, the baseline set every service emits, the rule that a metric is registered before it is emitted, and the fleet's current non-conforming names with what each becomes.
 - `21-alaa-platform-observability-directive.md`
-  - The `alaa_*` metric family catalog, `OTEL_*` variable names with their Ala default values, resource and propagation key names, route and operation naming rules, exception and additional field names, the never-log list, Ala Collector placement facts, and the current per-service telemetry reality table.
+  - `OTEL_*` variable names with their Ala default values, resource and propagation key names, route and operation naming rules, exception and additional field names, the never-log list, Ala Collector placement facts, and the current per-service telemetry reality table.
 - `32-auth-totp-and-step-up-contract.md`
   - Auth TOTP optional enrollment, `AUTH_TOTP_ENABLED`, authenticator QR generation from `otpauth_uri`, forced `require_totp:<purpose>` route rollout, Auth-local versus downstream step-up enforcement, which TOTP codes only Auth emits, the prerequisites and evidence kinds of a new step-up route, signed proof-token issuance, client-side proof cache rules, gateway verification, the four downstream `X-TOTP-*` headers and which of them a service may act on, the gateway-owned `TOTP_PROOF_*` rejection vocabulary, challenge/retry behavior, and SDK contract expectations.
 - `40-apply-checklist-and-anti-patterns.md`
@@ -93,7 +93,7 @@ Read a file below when the task needs an item its entry names, or when its entry
 - `60-frontend-sdk-consumption-contract.md`
   - Client-side consumption of the `@alaa/*` SDK: import only `@alaa/sdk` + `@alaa/sdk-vue`, app-versus-SDK ownership of trusted headers/token/refresh, the client trust boundary, and correlation headers.
 - `65-frontend-page-kit-and-widgets-contract.md`
-  - Page Kit, UI Kit, app-shell, and widget contracts: props-in/events-out, three-layer data flow, dist-only package boundaries, island isolation, and widget security.
+  - Page Kit, UI Kit, app-shell, and widget contracts: props-in/events-out, three-layer data flow, dist-only package boundaries, and widget security.
 - `95-fleet-conformance.md`
   - Not a rule file. The 2026-07-25 snapshot of which component satisfies which rule, what each
     non-conforming component must change, and what the survey could not determine. Read it when sequencing
@@ -104,7 +104,7 @@ Read a file below when the task needs an item its entry names, or when its entry
 ## Working rule
 
 - Start with the smallest file that owns the rule you need.
-- When observability design is in scope, treat `20` and `21` as a pair: `20` owns the exact stable surfaces, and `21` owns the OTLP configuration surface, the metric catalog, and the per-service reality table. Requirement levels, gates, Collector topology, and label budgets are not in either file; `/alaa-observability-soc` owns them.
+- When observability design is in scope, treat `20` and `21` as a pair: `20` owns the exact stable surfaces, and `21` owns the OTLP configuration surface and the per-service reality table; `24` owns the metric registry. Requirement levels, gates, Collector topology, and label budgets are not in either file; `/alaa-observability-soc` owns them.
 - When an outbound call, retry, pool, or admission decision is in scope, read `22` for the Ala values and `/alaa-reliability-sla` for the doctrine.
 - When you need to know whether a service already follows a rule, read `95-fleet-conformance.md` for the snapshot and the owning reference file for the rule. A conformance line never overrides a rule, and a repository that has moved since the snapshot overrides the snapshot.
 

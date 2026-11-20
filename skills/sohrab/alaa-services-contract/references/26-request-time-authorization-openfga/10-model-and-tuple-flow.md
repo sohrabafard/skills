@@ -36,11 +36,19 @@ gateway --HEAD /internal/authz/check--> authz-sidecar --check--+
 ```
 
 Grant vs permission, the easiest thing to misread:
-- the `reflector` writes **grant**/**deny** relations: `grant_view`, `deny_access`, ...
+- the `reflector` writes **grant**/**deny** relations (`grant_view`, `deny_access`, ...) through a
+  **revision** object, never as a tuple from the user to the object. One rule revision `rev` has three
+  tuple roles (`entitlement-api: internal/projection/destination.go`):
+  - subject: `<subject> subject rev`. The subject is a user, a group's members or a location's members;
+    a temporary subject carries the condition `not_expired`.
+  - link: `rev#effective <grant_* or deny_*> <object>`, with the condition `same_project`.
+  - retire marker: `user:* retired rev`, permanent. The model computes `effective` as
+    `subject but not retired` (`grant_revision` and `deny_revision` in the model), so a retired revision
+    is inert whatever is written later.
 - the OpenFGA **model** derives the final **`can_*`** permissions from those, applying
   inheritance (a course grant reaches its sets and contents) and deny precedence.
 - the sidecar always checks a final **`can_*`** relation, never a raw grant.
 
-So a "view" purchase on content 901 is stored as a `grant_view` tuple, and a later
-`can_view` check passes because the model resolves `can_view` from `grant_view`
+So a viewing grant on a content is stored as a revision whose `effective` set is linked to the content by
+`grant_view`, and a later `can_view` check passes because the model resolves `can_view` from `grant_view`
 unless a deny overrides it.

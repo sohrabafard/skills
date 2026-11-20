@@ -46,7 +46,7 @@ component".
 ## Public versus internal route shape
 
 - Browser, mobile, and SDK clients call the gateway public prefix, normally `/auth/api/v3/totp*`, with `Authorization: Bearer <access token>`.
-- Public clients must never send trusted internal headers such as `X-User-Id`, `X-Project-Id`, `X-Access`, `X-User-Role`, or gateway-forged profile headers.
+- Public clients must never send trusted internal headers such as `X-User-Id`, `X-Project-Id`, `X-Access`, `X-User-Roles`, or gateway-forged profile headers.
 - Backend-local `/api/v3/totp*` examples are only for direct service tests, trusted gateway tests, and internal documentation.
 - Preserve normal auth, role, permission, tenant/project, and business authorization checks. TOTP is a step-up proof, not a replacement for authorization.
 
@@ -96,7 +96,7 @@ Mode rules (`<mode>` is `optional` or `required`):
 - `optional` is for self-protective actions on the caller's own account, such as revoking all own sessions. It passes when `AUTH_TOTP_ENABLED=false`, because blocking a user from protecting their own account is worse than the step-up gap. With TOTP enabled it behaves like `required`.
 - Choose the mode per route by risk. A disabled flag never permits a `required` operation.
 - A missing or unknown mode is a configuration error and fails loudly. There is no default mode.
-- Auth's `gateway_step_up` middleware (admin SMS campaigns, admin TOTP reset) is always `required`.
+- Auth's `gateway_step_up` middleware is always `required`. It guards the privileged admin writes; `auth: routes/api.php` is the list (SMS campaigns, TOTP reset, user profiles, registration, roles, scopes, authz overrides, super-admin exclusion and project role permissions among them).
 
 Purpose rules:
 

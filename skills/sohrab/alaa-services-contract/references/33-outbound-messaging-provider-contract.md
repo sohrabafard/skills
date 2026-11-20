@@ -35,7 +35,7 @@ registration, the Bale timeouts and everything about `Retry-After` and the coold
 
 - One adapter per provider behind one channel-neutral port. A provider registry maps the provider name to its
   adapter; shared code never binds the port to one adapter and never reads a provider's own configuration.
-- Registry names: `magfa`, `bale` (both registered: `app/Providers/AppServiceProvider.php:84-86`). Metric `dependency`
+- Registry names: `magfa`, `bale` (both registered: `app/Providers/AppServiceProvider.php`). Metric `dependency`
   label values: `magfa`, `bale_safir` (`app/Services/Messaging/Sms/Bale/BaleCallObserver.php:24`).
 - The adapter only translates: it builds the request, authenticates, parses and classifies. It never retries,
   schedules, picks a line or suppresses, and it never throws for a classified answer or a transport failure.
