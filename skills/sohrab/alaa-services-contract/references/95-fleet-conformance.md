@@ -682,11 +682,11 @@ The Entitlement, WA and client source findings were refreshed on 2026-11-22. The
 | Component | State | Evidence |
 |---|---|---|
 | `authz-openfga` | Conforms. `grant_preview` and the viewing relations exist on `project`, `course`, `set` and `content`, with inheritance from the parent and from `project`; preview has no deny relation. | `authz-openfga: platform/openfga/model.fga` |
-| `entitlement-api` | Source conforms. The capability/effect registry and `project` target landed in 0.11.0 (`bd0257b`). Contract 0.12.0 adds recorded ancestor IDs to effective targets. | `entitlement-api: internal/grantcapability/`, `docs/contracts/entitlement-api/openapi.yaml` (`c4119ee`) |
+| `entitlement-api` | Source conforms. The capability/effect registry and `project` target landed in 0.11.0 (`bd0257b`). Contract 0.12.0 adds recorded ancestor IDs to effective targets. Commit `f095938` adds the Milestone 1 country principal to self effective access when the gateway supplies at least one positive verified location ID. | `entitlement-api: internal/grantcapability/`, `docs/contracts/entitlement-api/openapi.yaml`, `internal/domain/subjectcontext/context.go` |
 | `authz-sidecar`, `gateway` | Conform. The course and set pages check `can_preview`; watching checks `can_view`. | `authz-sidecar: docs/authz-sidecar-contract/10-route-matrix.md` |
 | `wa` | Source conforms. Pack 1.13.0 counts project-wide Viewing in access metrics with Viewing Deny precedence. Preview contributes no Viewing access. | `wa: docs/contracts/wa/compatibility/current-client-compatibility.md` |
 | `client` | Source conforms. D69 Preview is implemented. D70 shelved the project target and added the country recipient. D71 shows partial access in the home learning path. | `client: docs/design/reports-target/decisions.md` (`fe482515`, `1328918b`, `0acbd9b8`) |
-| D70 live acceptance | Failed on 2026-11-21. The country Viewing grant was created and later revoked. The located learner's My Courses card did not appear during the check. Playback and the post-grant unlocated-learner check were skipped. | Beads `alaa-rpza4`, follow-up `alaa-ys1ff` |
+| D70 live acceptance | Passed on local dev on 2026-11-22 with Entitlement `f095938` and Client `eee00fbe`. One `country:1` Viewing Allow grant made the course appear in My Courses for the located synthetic learner, and playback advanced. The unlocated synthetic account (also a project admin) had no Viewing access and its playback request remained HTTP 403. Exact revoke returned HTTP 200. | Closed Beads `alaa-rpza4` and `alaa-ys1ff`; Client evidence `.playwright-mcp/alaa-rpza4/acceptance-fixed-f095938.txt` |
 
 ## What the surveys could not determine
 
