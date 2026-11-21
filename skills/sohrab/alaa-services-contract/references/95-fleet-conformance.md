@@ -677,14 +677,16 @@ the owning rule file; that file wins. Rows above this section that these contrad
 
 ## Grantable capabilities (observed 2026-11-20)
 
-Source reading only. The rule is owned by [Add a grantable capability](26-request-time-authorization-openfga/65-add-a-grant-capability.md).
+The Entitlement, WA and client source findings were refreshed on 2026-11-22. The live acceptance record below comes from Beads. The rules are owned by [Add a grantable capability](26-request-time-authorization-openfga/65-add-a-grant-capability.md) and [Effective access and learner home](26-request-time-authorization-openfga/15-effective-access-and-learner-home.md).
 
 | Component | State | Evidence |
 |---|---|---|
 | `authz-openfga` | Conforms. `grant_preview` and the viewing relations exist on `project`, `course`, `set` and `content`, with inheritance from the parent and from `project`; preview has no deny relation. | `authz-openfga: platform/openfga/model.fga` |
-| `entitlement-api` | Does not conform yet. A grant has only `allow` and `deny`, expanded to a fixed viewing bundle per object type; no entry writes `grant_preview`; the object type `project` is not accepted; no registry exists. Tracked as Beads `alaa-xma3u`. | `entitlement-api: internal/domain/grants/types.go`, `internal/projection/rulekey.go`, `internal/domain/grants/validation.go` |
+| `entitlement-api` | Source conforms. The capability/effect registry and `project` target landed in 0.11.0 (`bd0257b`). Contract 0.12.0 adds recorded ancestor IDs to effective targets. | `entitlement-api: internal/grantcapability/`, `docs/contracts/entitlement-api/openapi.yaml` (`c4119ee`) |
 | `authz-sidecar`, `gateway` | Conform. The course and set pages check `can_preview`; watching checks `can_view`. | `authz-sidecar: docs/authz-sidecar-contract/10-route-matrix.md` |
-| `client`, `wa` | Not started. Neither distinguishes a preview grant from a viewing grant. They follow the `entitlement-api` change. | Beads `alaa-xma3u` |
+| `wa` | Source conforms. Pack 1.13.0 counts project-wide Viewing in access metrics with Viewing Deny precedence. Preview contributes no Viewing access. | `wa: docs/contracts/wa/compatibility/current-client-compatibility.md` |
+| `client` | Source conforms. D69 Preview is implemented. D70 shelved the project target and added the country recipient. D71 shows partial access in the home learning path. | `client: docs/design/reports-target/decisions.md` (`fe482515`, `1328918b`, `0acbd9b8`) |
+| D70 live acceptance | Failed on 2026-11-21. The country Viewing grant was created and later revoked. The located learner's My Courses card did not appear during the check. Playback and the post-grant unlocated-learner check were skipped. | Beads `alaa-rpza4`, follow-up `alaa-ys1ff` |
 
 ## What the surveys could not determine
 

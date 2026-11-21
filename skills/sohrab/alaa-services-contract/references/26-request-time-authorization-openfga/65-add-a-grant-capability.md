@@ -46,6 +46,7 @@ permissioned, and allocate it through `/alaa-permission-generator`.
   `can_preview` includes `can_view`.
 - A grant on the object type `project` reaches every course, set and content of that
   project through the model's `from project` inheritance.
+  For Milestone 1 client target availability, see [Effective access and learner home](15-effective-access-and-learner-home.md).
 - A registry entry names relations; the tuples stay revision based (subject, link and retire marker, with
   `same_project` on the link and `not_expired` on a temporary subject). `10-model-and-tuple-flow.md` owns
   that shape.

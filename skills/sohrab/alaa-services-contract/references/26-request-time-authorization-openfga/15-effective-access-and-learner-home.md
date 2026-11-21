@@ -1,0 +1,7 @@
+# Effective Access and Learner Home
+
+- Entitlement effective access enumerates directly applicable grant targets (`enumeration_basis: grant_targets`). Never infer a learner's full course list from it. Authorize each protected request with the route's final permission check.
+- In Milestone 1, offer “everyone in the project” as one `country` recipient in the project's scope. Offer only course, set and content targets in the client grant flow. Entitlement and WA support the shelved `project` target. Beads `alaa-xxok6` tracks the project-member recipient and the shelved target.
+- A user without a location receives no geographic grant.
+- Show set and content grants as partial access in the learner's home course rail and learning path. Use Entitlement's recorded ancestor IDs for grouping and Content for titles and the current hierarchy. A full-course Viewing grant shows one course card and suppresses its partial entries. Reserve the all-courses ownership mark for full-course access. Context-only parents are labels. Omit empty or unverified targets.
+- For “continue from here,” reuse My Courses' course IDs and choose Content's `user_state.next_set_session` with the least valid `remain_s`. The block makes no separate Entitlement request. The player resumes at its browser-stored position. Cross-browser resume and last-watched content require a separate product request and server-side data.

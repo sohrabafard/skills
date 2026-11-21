@@ -23,6 +23,10 @@ When tracing whether a grant reached the decision graph, read [Model and tuple f
 
 Authorize reads of personal bookmark and favorite lists by ownership. Scope the saved records to the authenticated viewer and project from trusted gateway context. Return saved entries with the list's documented display metadata, including entries whose targets the viewer can no longer open. Exclude per-target OpenFGA checks and entitlement filters from list reads. Keep protected target payloads and playback credentials on the target's authorized routes. When the viewer opens a target, apply that route's current authorization policy. The list rule grants no permission to create a bookmark or favorite.
 
+## Effective access and learner home
+
+For effective access, learner home lists or project-wide grant choices, read [Effective access and learner home](./26-request-time-authorization-openfga/15-effective-access-and-learner-home.md) for enumeration, display and Milestone 1 grant rules.
+
 ## Read path, hop by hop (the contract)
 
 The worked example throughout is `GET /content/api/v3/course/{course_id}/set/{set_id}/content/{content_id}`
