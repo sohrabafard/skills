@@ -90,18 +90,33 @@ Each case carries its symptom, decision, response, log and test in
 python3 scripts/trust_boundary_check.py --gateway-config <configmap> --gateway-config <values>
 python3 scripts/trust_boundary_check.py --source-root <dir> --allowlist <frozen-header-list>
 python3 scripts/trust_boundary_check.py --env-root <dir>
-python3 scripts/trust_boundary_check.py --bitmap <value> --max-permission-id <n>
+python3 scripts/trust_boundary_check.py --bitmap=<synthetic-value> --permission-map <permissions_gen.go> \
+  --permission-catalog <permissions.json> --service-key <service-key> \
+  --expected-permission-map-sha256 <reviewed-artifact-sha256> --max-encoded-length <n>
 ```
 
 `<configmap>` is the gateway chart template with its values file, or a rendered config alone. A backend `set-header Host`
 is an upstream authority rewrite and is not a finding.
 
+For `--bitmap`, give the service's generated Go map, the reviewed catalog `permissions.json` beside
+`services.json`, and the target service key. Obtain the expected SHA-256 from the independently
+reviewed generated artifact for that target and catalog revision. Use a source separate from the
+candidate map. Provide the checked boundary's positive encoded-length limit with `--max-encoded-length`.
+If supplied, `--max-permission-id` must match the generated map. Each source file must be a regular
+file of at most 1 MiB reached without symlinks.
+
+Use synthetic bitmaps only because local processes may see command-line arguments. The result is a
+source diagnostic. Use the canonical harness for decoder conformance and runtime evidence for deployed behavior.
+
 Exit codes:
 
 - `0`: every requested check passed.
-- `1`: a defect was found. Fix it before the change ships. Fix it in the gateway or environment configuration first.
-- `2`: the invocation was wrong.
-- `3`: a check could not run for want of input. Supply it; never report a pass for a check that did not run.
+- `1`: a check found a defect, including an invalid bitmap or zero known permissions. A defect takes precedence
+  over an unavailable check. Fix the defect before shipping. For sanitize or bypass defects, start with the gateway
+  or environment configuration.
+- `2`: invalid invocation or a path rejected by a non-bitmap check.
+- `3`: a check could not run. A missing, unreadable, or inconsistent bitmap source, service key, digest, or
+  encoded-length limit makes the bitmap diagnostic unavailable. Supply valid inputs and rerun.
 
 `--help` and the script docstring carry the full
 contract. The canonical bitmap vectors and the cross-runtime harness belong to
