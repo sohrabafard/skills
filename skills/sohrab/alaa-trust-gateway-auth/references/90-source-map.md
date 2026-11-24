@@ -65,7 +65,7 @@ executable configuration retains edge authority.
   names, or whether the gateway blocks
 - a security update, key rotation, an accepted-algorithm change, a token lifetime, a
   replay-handling change, or a public-versus-protected route change
-- any permission id, id range, active count or catalog version
+- any permission id, id range, active count, maximum bitmap id, or catalog version
 
 ## Facts in this skill with a read date
 
@@ -82,7 +82,6 @@ runtime adoption; inspect owning repositories and rendered configuration before 
 | `X-Location-*` is a decimal integer and `X-User-Id` and `X-Project-Id` are UUIDv7 text; Crockford appears only in OpenFGA object ids, built by `authz-sidecar` and also by the gateway Lua for `X-Authz-Canonical-Object-Id` | 2026-11-11 | gateway `<repo>/charts/gateway/values.yaml` (`jwt.claimsToHeaders`), `<repo>/haproxy/lua/authz-sidecar.lua` (`build_canonical_object`; re-read 2026-11-20); authz-sidecar `<repo>/internal/decision/codec.go:13-37`, `<repo>/internal/decision/principal.go:24-36`, `<repo>/internal/decision/geography_codec.go:65-78` |
 | The proof is not single-use and there is no replay table | 2026-07-27 | gateway `docs/totp-proof-gateway-contract.md:52` |
 | Auth enforces `require_totp` against its local proof record and `gateway_step_up` against the three `X-TOTP-*` headers; both bind the proof to the active TOTP credential in auth's Redis, so a disable or reset voids it at once on auth routes only | 2026-10-20 | auth `app/Http/Middleware/RequireTotpMiddleware.php`, `app/Http/Middleware/RequireGatewayStepUpProof.php`, `app/Support/Auth/TotpProofBindingVerifier.php` |
-| Permission catalog held 130 active permissions, highest bitmap id 130, contiguous from 1 | 2026-07-27 | `alaa-permission-catalog` `catalog/permissions.json` |
 | `BYPASS_GATEWAY_PROOF` is an `alaa-go-chi` key, default `true`; absent from the gateway and auth repositories | 2026-11-20 | alaa-go-chi `<repo>/configkit/gateway_proof.go`, `<repo>/.env.example`; see `references/30-fail-closed-cases.md` case 8 |
 | `X-Project-Id` is injected from the verified `pid` claim whenever the request carried a token the gateway verified, and that holds whether or not the route required authentication | 2026-11-14 | maintainer ruling of 2026-07-31; in gateway source at `0ffc1e5` (`txn.jwt_accepted` gates every injection, `<repo>/charts/gateway/templates/configmap.yaml`). **Not confirmed against the deployed gateway.** Establish the deployed behaviour before acting on this row |
 | Every public path takes an optional bearer; a failing one is dropped with no error and no injection; the public lists are the same in every profile | 2026-11-14 | owner ruling of 2026-11-14, recorded in `references/10-verification-and-ingress.md`; gateway local commits `0ffc1e5`, `df5ba2d`, `52f9edd` (Beads `alaa-ev2pd`), `<repo>/docs/BIG_PICTURE.md`. **Deployment not confirmed** |

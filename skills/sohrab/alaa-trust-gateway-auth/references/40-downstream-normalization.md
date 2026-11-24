@@ -198,15 +198,9 @@ decoder.
 - A service defines and documents its own role derivation from decoded permissions,
   and does not assume another service uses the same ids or the same derivation.
 
-**This skill states no permission id and no id range.** Ids, ranges, ownership and
-the active count are catalog state that changes without this skill knowing, and a
-copied range is stale the day it is written. Resolve every id from
-`/alaa-permission-generator` and the catalog's own
-generated output. As one observation with a date attached: on 2026-07-27 the
-catalog held 130 active permissions with highest bitmap id 130, contiguous from 1,
-which is ahead of the 119 recorded in `alaa-services-contract`
-`references/35-permission-catalog-and-service-configs.md:58`. Verify against the
-catalog, not against either number.
+**Resolve permission ids, ranges, ownership, active count, and maximum bitmap id**
+through `/alaa-permission-generator` and the catalog sources it names. Catalog
+allocations can change between checks.
 
 ## Logging denies
 

@@ -55,10 +55,12 @@ Use this file when an Ala service or shared frontend package changes `config/per
 
 ## Current Canonical Outcomes
 
-- Read the active-permission count and the highest bitmap id from `alaa-permission-catalog` `catalog/permissions.json`, which is the only current source for either number, because both change whenever a permission is added and a number frozen into this file is stale from that addition onward. The id ranges listed below and in the snapshot table are stable and may be relied on; the count and the maximum may not.
-- Read a service's own maximum bitmap id from that service's generated permission map, and the catalog's maximum from the catalog, because a generated map carries only the ids that service knows and its maximum is not the catalog's maximum.
-- Current generated catalog status is `clean`. Fatal and error drift findings are `0`; current warnings are report-only unless a later policy promotes a scoped warning. Aggregate-consumer findings are the exception and are never report-only.
-- The generated TypeScript artifact pins these numbers in client code as `PERMISSION_CATALOG_ACTIVE_COUNT`, `PERMISSION_CATALOG_MAX_BITMAP_ID`, and `PERMISSION_CATALOG_FINGERPRINT`; a stale value is an `AGGREGATE_CONSUMER_STALE_METADATA` error, so verify against the catalog rather than against this list.
+- Read the active-permission count and catalog-wide maximum bitmap id from `alaa-permission-catalog` `<repo>/catalog/permissions.json`.
+- Read a service's maximum bitmap id from its generated permission map. The map contains only that service's ids, and its maximum can equal the catalog-wide maximum.
+- Read current drift status and counts from `alaa-permission-catalog` `<repo>/generated/reports/permission-drift-report.json`.
+  Use `/alaa-permission-generator` `references/catalog-workflow.md` for finding severities and generator gates.
+  Treat warnings as report-only unless scoped policy promotes them. Aggregate-consumer findings are never report-only.
+- The generated TypeScript artifact carries `PERMISSION_CATALOG_ACTIVE_COUNT`, `PERMISSION_CATALOG_MAX_BITMAP_ID`, and `PERMISSION_CATALOG_FINGERPRINT`. Verify them against the catalog. Stale metadata is an `AGGREGATE_CONSUMER_STALE_METADATA` error.
 - `wa_get_watch_stats` owns bitmap id `1`. `wa-api` consumes a generated Go map at `wa/wa-api/internal/authz/permissions_gen.go`, registered in the catalog's `catalog/services.json`.
 - `comment_get_index` owns bitmap id `18`.
 - `comment_get_show` owns bitmap id `40`.
@@ -70,7 +72,6 @@ Use this file when an Ala service or shared frontend package changes `config/per
   `upload_to_ticket_service`, `upload_to_auth_service`, and `upload_to_comment_service`.
 - entitlement-api admin coarse permissions own bitmap ids `96-107`; the generated Go map is compiled into the service
   and remains separate from object-level OpenFGA `can_*` relations.
-- news permissions own bitmap ids `108-119`.
 - auth admin and scope permissions own bitmap ids `120-130`.
 - authz-sidecar (`service_key` `authz`) owns bitmap id `131`: `authz_decision_cache_clear`, the guard of the decision-cache clear route; the generated Go map is compiled into the sidecar.
 - auth admin SMS campaign, TOTP reset, self-service, role and scope admin, registration, super admin exclusion and
@@ -84,7 +85,7 @@ Use this file when an Ala service or shared frontend package changes `config/per
 
 ## Current Permission Snapshot
 
-Use this compact grouping instead of copying the full catalog into prompts:
+Use these examples in prompts and keep the full catalog out of them. Look up each service's current permissions and bitmap ids in the catalog.
 
 | Range         | Owner     | Permissions                                                                                   |
 |---------------|-----------|-----------------------------------------------------------------------------------------------|
@@ -99,6 +100,7 @@ Use this compact grouping instead of copying the full catalog into prompts:
 | `92-95`       | `tusd`    | upload-intake permissions for content, ticket, auth, and comment handoff                      |
 | `96-107`      | `entitlement` | entitlement-api grant, explain, expansion, reconciliation, projection, query, and access-rule admin permissions |
 | `108-119`     | `news`    | news send-scope, edit/remove, root, and visibility-diagnostics permissions                    |
+| Catalog lookup | `news`   | `news_user_can_read` |
 | `120-130`     | `auth`    | auth admin and scope permissions                                                              |
 | `131`         | `authz`   | authz-sidecar decision-cache clear (`authz_decision_cache_clear`)                              |
 | `132-149`     | `auth`    | admin SMS campaign, TOTP reset, self-service, role and scope admin, registration, super admin exclusion, reports headcount, and admin user profile write permissions |
