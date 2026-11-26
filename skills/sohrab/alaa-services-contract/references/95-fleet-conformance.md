@@ -352,6 +352,17 @@ special case into its own SDK, and each one is a second migration later.
     in `25-end-to-end-flow-and-boundaries.md`. Either prove no route resolves it and record that, or remove
     it. Token *issuance* stays with `auth` and is unaffected.
 
+#### Auth System Campaign ingress evidence
+
+- **Isolated RabbitMQ proof (2026-11-26).** The Auth handoff in Beads `alaa-ro1ky.3` records a passing
+  RabbitMQ 4.3.6 run against the [pinned candidate](23-queue-and-exchange-registry.md#auth-system-campaign-ingress).
+  The actual News publisher routed to the live queue with a broker-validated identity, and the Auth
+  application connector read the command. The internal OTP key returned `NO_ROUTE`, ACL denials and
+  a mismatched `user_id` were observed, and counted failures reached the expected DLQ.
+- **Shared deployment.** The registry records the intended topology. Shared provisioning, Auth topology
+  and consumer job wiring, News runtime activation, and provider delivery remain pending. The isolated
+  run supplies no shared broker or delivery evidence.
+
 ### `comment`
 
 1. **Publish for real.** `OutboxPublisherInterface` is bound to `LogOutboxPublisher`, so the service
