@@ -72,6 +72,9 @@ report the file as missing. Report a blocker if the required delegation is unava
 
 ## Companion skills
 
+When designing or changing an OTP, a manual or system campaign, or its producer integration, read
+[the Auth notification contract](references/27-notification-service-contract.md).
+
 Each reference names the companions its concern needs. When a concern arises that no reference keys on (PHP code, a shared Crockford Base32 or UUIDv7 helper, a docs, Postman or runbook change, a new public frontend surface or an exact Quasar component or SSR shape, a paginated list query, or a model, effort, prompt, skill or agent-definition question), read *Companion skills* in `references/00-topic-map.md`. It names the skill to load for each.
 
 ## What this skill does not own

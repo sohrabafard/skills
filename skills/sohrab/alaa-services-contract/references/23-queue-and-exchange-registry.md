@@ -36,12 +36,11 @@ receiver's command exchange `<service>.commands` with the receiver's routing key
 the **receiver** owns and declares, because the receiver owns what work it accepts and how that work is
 retried, dead-lettered, and drained.
 
-The owner's own worked example, and it is the one to copy: `auth` telling `notification` to send an OTP is
-a command. `auth` knows the receiver, and the login flow is not finished until the OTP is dispatched. It
-therefore publishes to `notification.commands` with routing key `sms.send_pattern.v1`, and the message
-lands in `notification.command.sms.send_pattern.v1`, a queue `notification` declares. It does not land in
-a queue named for `auth`, and `auth` declares no queue for it. The mirror case: `auth.session.created.v1`
-is an event, because `auth` neither knows nor cares which services react to a new session.
+In the paused `notification` design, requesting an OTP pattern send was a command. The receiver owned
+`notification.commands` and its queue `notification.command.sms.send_pattern.v1`, bound by the routing
+key `sms.send_pattern.v1`. Use [the Auth notification contract](27-notification-service-contract.md) for
+current notification ownership. The mirror case is an event: `auth.session.created.v1` states a fact
+without naming a receiver.
 
 How to tell them apart when the message looks like both: name the message out loud. A name in the past
 tense describing something that is already true (`comment.comment.created.v1`) is an event. A name in the

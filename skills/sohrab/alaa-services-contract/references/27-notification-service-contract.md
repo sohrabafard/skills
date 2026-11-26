@@ -1,26 +1,6 @@
 # Notification Service Contract (Cross-Service)
 
-This reference is the cross-service contract for how every Ala service talks to the `notification`
-service, so producers integrate the same way.
-
-The `notification` repository owns `notification/docs/async-contracts.md` and
-`notification/docs/list_of_channels.md`. This reference mirrors them and adds the
-`entitlement-api` audience handshake. Notification repo truth wins disagreements;
-reconcile this file or update that repo in the same change, never improvise a variant.
-
-Status: the notification command ingress below is implemented in the notification repo. Per-producer
-onboarding and the audience-resolution-to-command bridge are completed after producer contracts are
-defined; mark not-yet-built parts `reserved`.
-
-Platform architecture context: the canonical high-level architecture (shared doc
-`docs/high-level-Alaa-system-artitecture.md`, symlinked into each repo) describes the broader
-notification system as still-being-evaluated components — a **Notification Core** business service
-(delivery rules, user delivery state, unread, CTA metadata), a **Realtime Hub** for online SSE/WebSocket
-fan-out, **Delivery Workers** for web/SMS/(future) push, and an internal **Queue/Broker** (Redis Streams
-or RabbitMQ). This reference documents the *currently implemented* cross-service ingress
-(`notification.commands` over RabbitMQ); the larger component split and the internal delivery backbone
-are an evaluated target, not finalized. Keep producer integrations on the implemented ingress and treat
-the rest as `reserved` until the notification architecture is settled.
+Use this reference for notification ownership, OTP, manual and system campaigns, and producer integration.
 
 ## Current ownership: `auth` is the notification service (owner decision 2026-11-13)
 
@@ -34,11 +14,66 @@ back-office send API, or a producer integration is designed and built in `auth`,
 the Milestone 1 priority is completing the rest of the fleet. The `notification.commands` ingress below
 describes the paused repository and is `reserved` until then. Provider mechanics: `33-outbound-messaging-provider-contract.md`.
 
-Most Ala services are Laravel; `entitlement-api` is Go. This language-neutral,
-Laravel-first contract requires snake_case JSON everywhere: majority-runtime PHP
-`json_decode` is case-sensitive.
+## Auth notification lanes
 
-## Roles
+- Keep OTP on its dedicated highest-priority queue and worker capacity. Protect OTP from campaign
+  backlog and provider contention.
+- Use the same Auth campaign model for manual and system campaigns. Share audience snapshots,
+  lifecycle, delivery workers and ledger, cancellation, and reporting through `/api/v3/admin/messaging`.
+  A system campaign automates authorized preparation and confirmation through the same lifecycle.
+  Preserve manual campaign approval, step-up, and channel fan-out.
+
+## System campaigns
+
+- Onboard each source as a campaign type on one versioned Auth-owned producer contract.
+  Validate the producer, allowed campaign type, project, actor, scope and template data.
+  The producer supplies a stable idempotency key for the source action and the actor who initiated
+  it. Record that actor as campaign creator and record the producer separately for audit.
+  Creator attribution grants no permission. Authorize campaign visibility and controls within the
+  existing campaign permissions and project scope.
+- The producer supplies the business scope or source reference. Auth resolves eligible recipients
+  and contact addresses, deduplicates requests and delivery attempts, and enforces the requested
+  policy. For News, use the publication scope and send no expanded list of user IDs or contacts.
+- Auth owns a versioned template per type. Accept allowlisted business variables instead of
+  editable text for system campaigns. For News, Auth renders the recipient name, publication title,
+  and an approved detail link. Keep the template identity and variables available for both
+  rendered text and provider template code with structured variables.
+- Use Auth-owned policy to map a campaign type or validated tag to scheduling priority.
+  Producer-supplied metadata grants no priority override. Verify the selected queue and provider
+  admission behavior under load before claiming that the priority works.
+- Auth authorizes cancelling an individual campaign and disabling a type for a project.
+  Enforce type disablement at admission and before calling a provider, and audit both controls
+  in Auth. Keep outcomes from already-started provider calls visible in campaign reporting.
+  Re-enabling a type does not automatically replay suppressed or historical work.
+
+### News is the first system campaign target
+
+- Require explicit opt-in for News publication notifications. Seeds, drafts and publications
+  without opt-in create no delivery work. Once opted in, the default is Bale then Magfa SMS. The other choices
+  are Bale only and Magfa SMS only.
+- Only Bale then Magfa can fall back. Attempt Magfa at most once and only if the recipient has no
+  Bale account or a Bale failure is classified as definitively eligible. Reconcile an uncertain
+  outcome before a subsequent attempt for the same recipient delivery. Provider outcome classes are in
+  [the outbound provider contract](33-outbound-messaging-provider-contract.md).
+- Content, Set and Course updates and Comment replies are reserved future integrations. Before
+  onboarding one, review its trigger, audience policy and template on the same Auth path.
+- This is the approved target. The isolated News notification pilot does not implement or authorize
+  shared activation of this contract. Take the producer schema and compatibility rules from the
+  Auth contract pack and the broker names from [the broker registry](23-queue-and-exchange-registry.md).
+  Wait for the approved artifacts before integrating a producer. Keep real sending disabled until
+  separately approved.
+
+## Paused `notification` repository contract
+
+Use the following sections only for the paused service's existing contract and reserved plans.
+The `notification` repository owns `<repo>/docs/async-contracts.md` and
+`<repo>/docs/list_of_channels.md`. Its source wins disagreements about that historical interface.
+The command ingress is implemented there. Per-producer onboarding, the audience-resolution bridge,
+and the evaluated Notification Core, Realtime Hub, Delivery Workers and Queue/Broker split remain
+reserved. The ingress below is reserved for fleet use. The historical payload uses lowercase
+snake_case, including nested objects, because PHP `json_decode` is case-sensitive.
+
+### Roles
 
 - Producer service: publishes RabbitMQ commands to notification instead of calling it over business
   HTTP (`auth`, `content`, `comment`, `ticket`, `wa`, `entitlement-api`, `assessment`, watchtime,
@@ -50,10 +85,10 @@ Laravel-first contract requires snake_case JSON everywhere: majority-runtime PHP
 - Audience-resolution authority: for access-derived audiences, `entitlement-api` expands an object
   audience into explicit recipients; it owns the `notif.*` audience queues described below.
 
-## Canonical command ingress (authoritative)
+### Canonical command ingress (authoritative)
 
 - The exchange, the dead-letter exchange, every ingress queue, and every routing key are registered in
-  `23-queue-and-exchange-registry.md`. Read the topology there; this file owns the envelope and the payloads
+  [the broker registry](23-queue-and-exchange-registry.md). Read the topology there; this file owns the envelope and the payloads
   that travel through it, and the successor-service status of `notif` is recorded there too.
 - Ingress queue connection: `rabbitmq_ingress`. Receipts table: `rabbitmq_command_receipts`.
 - Producers publish to `notification.commands` with the matching routing key; the broker publish
@@ -64,7 +99,7 @@ Laravel-first contract requires snake_case JSON everywhere: majority-runtime PHP
   decides whether the user-facing operation fails — are owned by
   `22-failure-load-and-deprecation-contract.md`. Read it before writing a producer.
 
-## Canonical command envelope (every command message)
+### Canonical command envelope (every command message)
 
 A JSON object with snake_case keys everywhere, including nested objects (load-bearing: the consumer is
 PHP with case-sensitive `json_decode`, so a capitalized nested key silently drops data):
@@ -93,7 +128,7 @@ PHP with case-sensitive `json_decode`, so a capitalized nested key silently drop
 - The command envelope is NOT project-scoped. Targeting is by explicit recipients in the payload, not
   by a `project_id` field.
 
-## Command families (payload shapes)
+### Command families (payload shapes)
 
 - `notification.command.sms.send_message.v1` — `{ message, users: [{ id, mobile }], provider_public_id? }`.
 - `notification.command.sms.send_pattern.v1` —
@@ -105,7 +140,7 @@ PHP with case-sensitive `json_decode`, so a capitalized nested key silently drop
   `user_id` carries the canonical Auth UUIDv7 from reference `25`, never a producer's private numeric key.
   This is the canonical path for any service to keep notification's user projection (and ownership) resolvable.
 
-## Recipient model (current) vs channel addressing (reserved)
+### Recipient model (current) vs channel addressing (reserved)
 
 - Current/implemented: explicit recipients in the payload (`users[]` or `user`).
 - Channel/audience addressing is a notification-owned concept tracked in
@@ -120,10 +155,10 @@ PHP with case-sensitive `json_decode`, so a capitalized nested key silently drop
     - Status: reserved/planning. When channel addressing is implemented, update this section and the
       notification channel document in the same change.
 
-## Audience-resolution handshake (entitlement-api)
+### Audience-resolution handshake (entitlement-api)
 
 `entitlement-api` owns/declares the `notif.*` queues registered in
-`23-queue-and-exchange-registry.md`. They resolve access-derived object audiences
+[the broker registry](23-queue-and-exchange-registry.md). They resolve access-derived object audiences
 to explicit recipients using the entitlement envelope below (snake_case,
 `schema_version`/`command_id`/`project_id`), separate from notification command ingress.
 
@@ -145,7 +180,7 @@ is reserved. These messages are an interim, not-yet-converged shape: they do not
 consumer is wired. The contract-complete envelope is `notification.commands` (which carries
 `correlation_id`).
 
-## Per-service notification matrix
+### Per-service notification matrix
 
 | Service                | Runtime | Direction                                   | Contract                                                  | Status                                                                   |
 |------------------------|---------|---------------------------------------------|-----------------------------------------------------------|--------------------------------------------------------------------------|
@@ -162,7 +197,7 @@ Every service that owns users must also publish `user_projection.upsert.v1`, so 
 ownership. A service that owns users and does not publish it leaves notification unable to attribute a
 stored message, which surfaces as a silent delivery failure rather than an error.
 
-## Language-specific rules
+### Language-specific rules
 
 - Laravel producers (majority): publish the canonical envelope with snake_case keys; `payload` is plain
   JSON, never a serialized Laravel job; consumers read with case-sensitive `json_decode`. Pair with
@@ -171,12 +206,12 @@ stored message, which surfaces as a silent delivery failure rather than an error
   snake_case `json:"..."` tags, including nested value objects; an untagged nested struct serializes
   capitalized and breaks the case-sensitive consumer. Pair with `/alaa-golang`.
 
-## Anti-patterns
+### Anti-patterns
 
 - Capitalized or Go-default JSON keys in any notification or `notif.*` message.
 - Inventing queues/exchanges or a bespoke envelope instead of `notification.commands` plus the
   canonical envelope, or declaring a queue whose name is not registered in
-  `23-queue-and-exchange-registry.md`.
+  [the broker registry](23-queue-and-exchange-registry.md).
 - Sending serialized Laravel jobs across repositories.
 - Using RabbitMQ as a synchronous query/RPC layer for notification reads.
 - Starting new internal business HTTP integrations with notification.

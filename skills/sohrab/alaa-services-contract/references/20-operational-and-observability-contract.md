@@ -253,10 +253,9 @@ including nested objects, and carries exactly these fields:
 | `payload` | yes | JSON object carrying the fact's own fields |
 
 Rules:
-- These are the same field names as the notification command envelope in
-  `27-notification-service-contract.md`, deliberately: a service writes one serializer and one consumer
-  base for both. A command carries no `project_id` and no `aggregate_*`; an event carries them. Where the
-  two files disagree about a command, that file wins for commands.
+- The reserved command envelope in the paused `notification` contract shares these field names,
+  except for `project_id` and `aggregate_*`. Use [the notification contract](27-notification-service-contract.md)
+  to distinguish that reserved envelope from the Auth system campaign target.
 - `event_id`, `event_name`, `event_type`, `event_version`, `payload_version`, `producer`, `actor`,
   `resource`, `context`, `data`, and `headers` are not fields of this envelope. A service emitting any of
   them renames it to the field above with the same meaning, through the deprecation procedure in
