@@ -76,6 +76,16 @@ include no credentials or other topology objects. Use one service-owned topology
 verification, and export. Keep bounds in policies, not new queue arguments on existing lanes, to preserve
 redeclaration compatibility.
 
+## Vhost placement
+
+Services support an operator-selected vhost. Deploy may put services together on a shared vhost,
+including `/`, or give a service a dedicated vhost. The service connects to the configured vhost
+using the supported connection URL or deployment inputs. Keep the default local vhost `/` unless
+an operator chooses another one. Vhost placement does not add or change exchanges, queues, or
+bindings. Declare those only for registered traffic and keep the same names and ownership on
+either placement. When services share a vhost, grant each principal only the resources allowed
+by its service contract.
+
 ## Naming grammar
 
 Exchange, queue and routing-key names are lowercase, use `.` as the segment separator, and use `_`
