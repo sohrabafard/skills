@@ -285,7 +285,7 @@ See the [isolated proof and shared status](95-fleet-conformance.md#auth-system-c
 
 ### Shared root vhost option
 
-News also accepts the explicit root vhost `/` in its publisher URL. Encode it as `/%2F`. The registered
+Select the shared root vhost in the News publisher URL with a single trailing `/`. The registered
 dedicated topology above remains the baseline. Before using `/`, coordinate the shared topology and grants
 with Auth and Deploy. Declare the campaign queue, binding and dead-letter policy in the selected vhost.
 Point both publisher and consumer at that vhost.
