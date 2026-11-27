@@ -24,6 +24,8 @@ judgment cannot be debugged. Exact detail lives in `references/`; this file rout
 - When this skill replaces a header, field, event, code, route, or helper, remove the old implementation in
   the same change. Anything a consumer can observe goes through the deprecation procedure in
   `references/22-failure-load-and-deprecation-contract.md` first.
+- Before choosing a PostgreSQL version or changing a PostgreSQL driver, migration, or SQL, read the
+  [PostgreSQL version baseline](references/15-deployment-and-runtime-contract.md#postgresql-version-baseline).
 - The [current gRPC release policy](references/15-deployment-and-runtime-contract.md#grpc-in-the-current-development-release)
   governs when to stop convergence and when to retain a gRPC implementation. The deprecation procedure still applies.
 - While the provisional backend role freeze is active, authorize with catalog-owned permission bits from

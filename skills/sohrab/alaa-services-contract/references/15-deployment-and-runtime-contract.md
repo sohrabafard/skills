@@ -118,6 +118,13 @@ Separate policy, source capability, local validation, and deployed observations.
 
 Keep dated implementation gaps and proof limits in `95-fleet-conformance.md`; they neither waive gates nor redefine this contract. Existing service-specific retention, acceptance, and release authority remain in force.
 
+## PostgreSQL version baseline
+
+PostgreSQL 18.3 is the minimum supported server for Ala PostgreSQL-backed services. Keep fleet deployments and
+generated defaults on PostgreSQL 18.3 or a later 18.x patch until the owner approves a major upgrade. Verify the
+18.3 floor when changing drivers, migrations, or SQL. PostgreSQL 19 compatibility checks may supplement the
+required 18.x checks. Owner decision recorded on 2026-11-27.
+
 ## PostgreSQL source modes
 
 Rules:

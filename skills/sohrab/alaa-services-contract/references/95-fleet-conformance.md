@@ -39,6 +39,10 @@ and gRPC tooling. Evidence: WA `<repo>/docker-compose.yml:4`, `<repo>/vector/wa-
 and `<repo>/charts/wa/files/wa-vector.yaml:10-12`. This decision concerns the protocol. Exposure of
 unauthenticated tap on that listener was not remediated or verified at runtime in this change.
 
+**Amended 2026-11-27, policy only.** The owner recorded the
+[PostgreSQL version baseline](15-deployment-and-runtime-contract.md#postgresql-version-baseline). Fleet adoption and
+PostgreSQL 19 compatibility were not assessed in the skill update.
+
 | Component | Surveyed commit |
 |---|---|
 | `auth` | `2d062c2d843b7c502409e19599cd9b0c6336150b` |
