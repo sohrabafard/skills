@@ -30,11 +30,11 @@ queue and binds it. The producer declares no consumer queue, because a producer 
 encoded a specific consumer's name into its own deployment and a second consumer cannot subscribe without
 a producer change.
 
-**A command states work the sender requires someone to do.** The sender knows exactly which service must
-act, and the sender's own operation is incomplete until that service acts. A command is published to the
-receiver's command exchange `<service>.commands` with the receiver's routing key, and it lands in a queue
-the **receiver** owns and declares, because the receiver owns what work it accepts and how that work is
-retried, dead-lettered, and drained.
+**A command requests work from a specific receiver.** The producer targets the versioned command
+contract. The producer's local transaction can complete while the requested work is pending. Publish to
+the receiver's `<service>.commands` exchange with the registered routing key. The receiver owns the
+queue, work admission, retries, dead-lettering, and draining. A publisher confirm establishes broker
+acceptance. The receiver owns the outcome of the requested work.
 
 In the paused `notification` design, requesting an OTP pattern send was a command. The receiver owned
 `notification.commands` and its queue `notification.command.sms.send_pattern.v1`, bound by the routing
@@ -282,6 +282,22 @@ Source: Auth commit `5d8bd16574be8e0819ed5bdb1d408babd9d95747`,
 `<repo>/docs/contracts/auth/system-campaigns/broker-ingress.candidate.json`, SHA-256
 `4206af49c919f15b0b55e54e6f344de059c0a658b2ae23c9c7f2ce15b71aa588`.
 See the [isolated proof and shared status](95-fleet-conformance.md#auth-system-campaign-ingress-evidence).
+
+### Shared root vhost option
+
+News also accepts the explicit root vhost `/` in its publisher URL. Encode it as `/%2F`. The registered
+dedicated topology above remains the baseline. Before using `/`, coordinate the shared topology and grants
+with Auth and Deploy. Declare the campaign queue, binding and dead-letter policy in the selected vhost.
+Point both publisher and consumer at that vhost.
+
+The same direct `auth.commands` exchange can route campaign and internal Auth commands with distinct
+binding keys. Verify that `system_campaign.register.v1` binds only to the campaign queue. A direct
+exchange routes by the exact binding key. Its write grant covers every routing key on that exchange.
+Review that grant and both principals' complete permissions before activation. Keep the broker-validated
+publisher identity check on campaign admission.
+
+See the [RabbitMQ direct exchange rules](https://www.rabbitmq.com/tutorials/amqp-concepts#direct-exchange)
+and [RabbitMQ access control](https://www.rabbitmq.com/docs/access-control#topic-authorisation).
 
 ## The `auth` to `notification` command path
 

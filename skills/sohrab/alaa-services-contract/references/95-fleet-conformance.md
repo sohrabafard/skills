@@ -359,6 +359,9 @@ special case into its own SDK, and each one is a second migration later.
   The actual News publisher routed to the live queue with a broker-validated identity, and the Auth
   application connector read the command. The internal OTP key returned `NO_ROUTE`, ACL denials and
   a mismatched `user_id` were observed, and counted failures reached the expected DLQ.
+- **News publisher configuration (2026-11-27).** News commit `98dc25e` accepts both the dedicated
+  vhost and explicit `/%2F`. Local tests verified URL validation and vhost resolution through the AMQP
+  driver. Shared-root broker routing and consumer operation remain unverified.
 - **Shared deployment.** The registry records the intended topology. Shared provisioning, Auth topology
   and consumer job wiring, News runtime activation, and provider delivery remain pending. The isolated
   run supplies no shared broker or delivery evidence.
