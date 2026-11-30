@@ -6,7 +6,9 @@ Use this file when the task is about onboarding an agent to the Ala services con
 
 Owner decision, 2026-11-04.
 
-- **Paused:** `vod`, the `entitlement-platform` repository, `notification`, `assessment-service`, `news`, `notif`, `ticket`. Do not develop, debug, review or plan work in them. Skip them in fleet surveys, conformance work and generated prompts, and list each only as "paused", never as clean or defective. Work on one only when the current user names it for that task.
+Owner decision, 2026-11-30: `news` is active again.
+
+- **Paused:** `vod`, the `entitlement-platform` repository, `notification`, `assessment-service`, `notif`, `ticket`. Do not develop, debug, review or plan work in them. Skip them in fleet surveys, conformance work and generated prompts, and list each only as "paused", never as clean or defective. Work on one only when the current user names it for that task.
 - **Retired:** `entitlement-projector`. The `reflector` role inside `entitlement-api` is the only OpenFGA tuple writer. Open no work there, except removing stale delivery entries as `16-infrastructure-services-and-delivery-artifacts.md` says.
 - **Still active:** `entitlement-api` and `authz-sidecar`, in their own repositories. The fleet group named `entitlement-platform` in `95-fleet-conformance.md` also covers them; the pause applies only to the repository of that name.
 
