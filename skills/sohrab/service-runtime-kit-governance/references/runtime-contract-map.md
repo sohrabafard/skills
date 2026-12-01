@@ -17,27 +17,28 @@ Useful shorthand:
 
 ### Generated Outputs
 
-The generated set under the globs above is `docker-compose.yml`, `docker-compose.dev.yml`, `docker-compose.swarm.yml`, `scripts/docker/up-local.sh`, `scripts/docker/provision-postgres.sh`, `scripts/docker/provision-rabbitmq.sh`, `scripts/docker/ensure-local-secrets.sh`, `scripts/docker/ensure-swarm-runtime-secrets.sh`, `scripts/docker/write-pgbouncer-userlist.sh`, `scripts/docker/composer-with-nexus.sh`, `scripts/docker/composer-nexus-guard.php`, `scripts/docker/apk-with-nexus.sh`, `scripts/docker/ensure-shared-infra.py`, `scripts/docker/build-infra-ca-bundle.py` (present only while `RUNTIME_INFRA_CA_BUNDLE` is set), `docker/shared-infra.dev.yml`, `docker/vector/vector.yaml`, `docker/octane/*` (entrypoint, start, healthcheck and `report-pid-pressure.php`), and `docker/pgbouncer/*`. `SKILL.md` "Non-negotiable Rule" holds the constraint and the one allowed exception.
+The generated set under the globs above is `docker-compose.yml`, `docker-compose.dev.yml`, `docker-compose.swarm.yml`, `scripts/docker/up-local.sh`, `scripts/docker/provision-postgres.sh`, `scripts/docker/provision-rabbitmq.sh`, `scripts/docker/ensure-local-secrets.sh`, `scripts/docker/ensure-swarm-runtime-secrets.sh`, `scripts/docker/write-pgbouncer-userlist.sh`, `scripts/docker/composer-with-nexus.sh`, `scripts/docker/composer-nexus-guard.php`, `scripts/docker/apk-with-nexus.sh`, `scripts/docker/ensure-shared-infra.py`, `scripts/docker/build-infra-ca-bundle.py` (present only while `RUNTIME_INFRA_CA_BUNDLE` is set), `docker/shared-infra.dev.yml`, `docker/vector/vector.yaml`, `docker/octane/*` (entrypoint, start, healthcheck and `report-pid-pressure.php`), and `docker/pgbouncer/*`, and `scripts/docker/runtime-render.stamp`. Each generated file that can hold comments carries, right after its `GENERATED FILE` header, an agent note that names its owning inputs, the regenerate commands and the consumer-rollout rule; `agent_doc_block` in the kit's `scripts/render-runtime.sh` is its single definition. The kit's own `AGENTS.md` states the kit-side rules. `SKILL.md` "Non-negotiable Rule" holds the constraint and the one allowed exception.
 
 Generation time and run time differ:
 
 - `scripts/runtime/render-runtime.sh` is the generation-time entrypoint and needs `service-runtime-kit` resolvable.
 - Generated outputs are standalone at run time and must not call back into `../service-runtime-kit`; one that does is a shared-kit defect.
-- `bash scripts/docker/up-local.sh` defaults to `prod` when given no mode argument.
+- `bash scripts/docker/up-local.sh` defaults to `prod` when given no mode argument; `dev` and `swarm` are the other modes. `swarm` runs the same pre-start jobs, then `docker stack deploy`. A raw `docker stack deploy` of the Swarm file skips those jobs and is unsupported.
 
 ## Tuning Values This Skill Does Not Choose
 
 These knobs are configurable only here, but the values are doctrine owned elsewhere. Take the value from the owner; do not pick a number from local reasoning.
 
-- `PGBOUNCER_POOL_MODE_DEFAULT`, `PGBOUNCER_DEFAULT_POOL_SIZE_DEFAULT`, `PGBOUNCER_MAX_CLIENT_CONN_DEFAULT`, `QUEUE_WORKER_TRIES_DEFAULT`, `QUEUE_WORKER_TIMEOUT_DEFAULT`, `DB_PROVISION_LOCK_TIMEOUT_SECONDS_DEFAULT` — `alaa-reliability-sla` for pool-sizing and retry doctrine; `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md` for Ala values.
+- `PGBOUNCER_POOL_MODE_DEFAULT`, `PGBOUNCER_DEFAULT_POOL_SIZE_DEFAULT`, `PGBOUNCER_MAX_CLIENT_CONN_DEFAULT`, the worker `tries` and `timeoutSeconds` in `deploy/service.yaml`, `DB_PROVISION_LOCK_TIMEOUT_SECONDS_DEFAULT` — `alaa-reliability-sla` for pool-sizing and retry doctrine; `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md` for Ala values.
 - any generated telemetry variable — `alaa-observability-soc`.
 
 ## Service-Owned Files And What They Are For
 
 | File | Role | Typical use |
 |---|---|---|
+| `deploy/service.yaml` | the service contract; the kit reads its `workloads` and `preDeployJobs` | worker and scheduler services, their queues, tries, timeout, sleep and stop grace, and the pre-start jobs (see "Contract-Derived Runtime") |
 | `.env` | normal service application env | app name, app mode, logging channel, DB credentials, RabbitMQ credentials, Redis host, direct app port values |
-| `runtime/service.runtime.env` | main runtime generation contract | service identity, image, naming, toggles, kit-consumed defaults, PgBouncer mode, worker and scheduler defaults |
+| `runtime/service.runtime.env` | main runtime generation contract | service identity, image, naming, toggles, kit-consumed defaults, PgBouncer mode, worker mode and prefetch |
 | `runtime/runtime-kit.env` | bootstrap and version pin | where the kit comes from, which ref to use, whether auto-fetch is enabled |
 | `runtime/secret-files.env` | local and Swarm file-backed secret contract | secret filenames, source env names, external Swarm secret names |
 | `runtime/env.common.extra` | extra env for all generated runtime services | shared app, worker, and scheduler env lines |
@@ -48,10 +49,10 @@ These knobs are configurable only here, but the values are doctrine owned elsewh
 | `runtime/hooks/before-provision/*` | pre-DB bootstrap hook stage | custom checks or preparation before provisioning |
 | `runtime/hooks/after-provision-admin/*` | post-admin connection hook stage | logic that needs admin DB connection to have finished |
 | `runtime/hooks/after-provision-db/*` | post-app DB bootstrap hook stage | logic after schema ownership and grants are applied |
-| `runtime/hooks/before-migrate/*` | pre-migrate hook stage | custom steps before app migration |
-| `runtime/hooks/after-migrate/*` | post-migrate hook stage | custom steps after migration |
+| `runtime/hooks/before-migrate/*` | app-stage hook | only an `exec` of one contract `preDeployJobs` command (see "Hooks") |
+| `runtime/hooks/after-migrate/*` | app-stage hook | only an `exec` of one contract `preDeployJobs` command (see "Hooks") |
 
-Hooks must be executable.
+Hooks must be executable regular files.
 
 ## Support Files Seeded By The Shared Kit
 
@@ -165,8 +166,8 @@ Current detail:
 
 | Variables | Use for | Generated effect |
 |---|---|---|
-| `RUNTIME_WORKER_ENABLED` | turn generated worker service on or off | worker service is added or omitted |
-| `RUNTIME_SCHEDULER_ENABLED` | turn generated scheduler service on or off | scheduler service is added or omitted |
+| `RUNTIME_WORKER_ENABLED` | declare whether the contract has worker workloads | must equal worker presence in `deploy/service.yaml`; render and validate fail on a mismatch |
+| `RUNTIME_SCHEDULER_ENABLED` | declare whether the contract has a scheduler workload | must equal scheduler presence in `deploy/service.yaml`; render and validate fail on a mismatch |
 | `RUNTIME_APP_ENABLED` | version-specific app toggle metadata | verify current consumption before relying on it |
 | `SCHEDULER_MODE` | service-owned scheduler metadata | use only if adjacent tooling reads it explicitly |
 | `K8S_SCHEDULER_MODE` | deployment-adjacent scheduler metadata | do not assume local runtime consumes it |
@@ -205,13 +206,13 @@ Selecting `PGBOUNCER_MODE` is a runtime-topology decision this skill owns: `dedi
 | `QUEUE_CONNECTION_DEFAULT` | default queue backend | changes generated queue env fallback |
 | `RABBITMQ_USERNAME_DEFAULT`, `RABBITMQ_PASSWORD_DEFAULT`, `RABBITMQ_VHOST_DEFAULT` | broker credentials and vhost fallbacks | change generated queue env fallbacks |
 | `RABBITMQ_QUEUE_DEFAULT` | default queue name | changes default queue names used by generated runtime |
-| `QUEUE_WORKER_QUEUES_DEFAULT` | worker queue list fallback | changes worker command or env defaults |
-| `QUEUE_WORKER_TRIES_DEFAULT`, `QUEUE_WORKER_TIMEOUT_DEFAULT` | worker behavior defaults | change generated worker runtime behavior |
+| `QUEUE_WORKER_MODE`, `QUEUE_WORKER_PREFETCH_DEFAULT` | `queue:work` or `rabbitmq:consume`, and the consume prefetch | change the generated worker command form |
 
 Current detail:
 
 - generated env exports both `RABBITMQ_USER` / `RABBITMQ_PASS` and `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD`
-- local bootstrap provisions the declared RabbitMQ queues before workers start polling when `QUEUE_CONNECTION=rabbitmq`
+- local bootstrap provisions the declared RabbitMQ queues and runs the contract `preDeployJobs` (for example `broker:topology ensure`) before workers start polling when `QUEUE_CONNECTION=rabbitmq`
+- worker queues, tries and timeout are not set here: render refuses the keys listed under "Contract-Derived Runtime"
 
 ### Redis
 
@@ -271,15 +272,29 @@ These files are optional to use, but the latest bootstrap flow seeds them so dev
 
 ## Hooks
 
-The current kit supports these provisioning and migration hook stages:
+The kit runs these stages: `before-provision`, `after-provision-admin` and `after-provision-db` (DB stages), then `before-migrate` and `after-migrate` (app stages).
 
-- `before-provision`
-- `after-provision-admin`
-- `after-provision-db`
-- `before-migrate`
-- `after-migrate`
+- A DB-stage hook may hold service-specific provisioning logic.
+- An app-stage hook must be `#!/bin/sh` followed by exactly one line `exec <argv>`, where `<argv>` equals one contract `preDeployJobs` command; comments, blank lines and `set -e`, `-u` or `-o pipefail` are also allowed. Render, validate and the kit wrapper refuse any other app-stage hook, naming it. Move other logic into the application, for example into the `broker:topology ensure` job.
+- A missing required stage directory or a non-executable hook fails the bring-up.
 
-Use hooks for service-specific behavior. Do not fork generated helper scripts just to add a per-service command.
+Do not fork generated helper scripts just to add a per-service command.
+
+## Contract-Derived Runtime
+
+This section and "Render Stamp" apply only in kit releases after `v10.0.1`; check the consumer's `SERVICE_RUNTIME_KIT_REF`. An older pin, or `RUNTIME_SERVICE_CONTRACT=none`, keeps worker keys in `runtime/service.runtime.env` and writes no stamp.
+
+The kit reads `deploy/service.yaml` through its contract reader:
+
+- each `role: worker` workload becomes one worker service named after the workload, with queues, sleep, tries and timeout from `queueWorker` and stop grace from `drain.terminationGracePeriodSeconds`; the worker heartbeat budget and margin are derived the way `deploy` derives them;
+- a `role: scheduler` workload, which must be named `scheduler`, adds the scheduler service;
+- every `preDeployJobs` entry runs with its exact argv, `migrate` first and the others by kebab-case name, after provisioning and before any worker, scheduler or stack deploy; a failed job exits non-zero and starts nothing.
+
+Render fails when the contract is missing, unless `runtime/service.runtime.env` sets the explicit opt-out `RUNTIME_SERVICE_CONTRACT=none`, which keeps the legacy runtime-env worker keys and is refused while a contract exists. Render also fails when `runtime/service.runtime.env` sets a derived key: `QUEUE_WORKER_QUEUES_DEFAULT`, `QUEUE_WORKER_TRIES_DEFAULT`, `QUEUE_WORKER_TIMEOUT_DEFAULT`, `WORKER_SHUTDOWN_MARGIN_SECONDS_DEFAULT`, `WORKER_STOP_GRACE_SECONDS_DEFAULT`, `SCHEDULER_STOP_GRACE_SECONDS_DEFAULT`, `QUEUE_WORKER_TOPOLOGY`, `WORKER_HEARTBEAT_ACTIVE_BUDGET_SECONDS_DEFAULT` or `WORKER_HEARTBEAT_TIMEOUT_MARGIN_SECONDS_DEFAULT`. Render and validate need python3 in every mode, and PyYAML when a contract is present.
+
+## Render Stamp
+
+Render writes `scripts/docker/runtime-render.stamp` as its last step. It records the kit version, a hash of the contract projection the render consumed, hashes of `scripts/docker/up-local.sh` and the three Compose files, and hashes of the render inputs `runtime/service.runtime.env`, `runtime/secret-files.env` and `runtime/env.*.extra`. `validate-runtime.sh` and the kit wrapper recompute it and fail, naming the path, before any Docker call. A stamp mismatch means an input changed without a rerender or an output was edited: rerender, never edit the stamp. `.env`, `runtime/hooks/**` and the other generated helpers are not stamped.
 
 ## Kit Version And Staleness
 
@@ -290,7 +305,7 @@ A stale kit emits correct-looking output for the wrong contract, so treat stalen
 
 ## Kit Release Gates
 
-The kit's `scripts/manual-release-kit.sh` needs `PGBOUNCER_IMAGE` and `VECTOR_IMAGE` for its gates. An exported value wins; otherwise it reads only those two assignments from the kit repository's own git-ignored `.env`, and exits before any gate when either is missing. Releasing the kit needs explicit owner authorization.
+The kit's `scripts/manual-release-kit.sh` needs `PGBOUNCER_IMAGE` and `VECTOR_IMAGE` for its gates. An exported value wins; otherwise it reads only those two assignments from the kit repository's own git-ignored `.env`, and exits before any gate when either is missing. `SKILL.md` "Working Method" holds the release authorization rule.
 
 ## Required `.env` Validation During Render
 

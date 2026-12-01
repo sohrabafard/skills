@@ -7,13 +7,15 @@ Use this reference when the main question is where a runtime-related change shou
 | Request type | Correct layer | Edit here first | Do not start here |
 |---|---|---|---|
 | Change one service's normal app env such as `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `LOG_CHANNEL`, DB credentials, RabbitMQ credentials, Redis host, or direct app ports | Service repo app env | `.env` | generated compose or generated shell files |
-| Change one service's runtime naming, image fallback, runtime toggles, PgBouncer mode, worker defaults, alias defaults, or kit-consumed fallbacks | Service repo runtime contract | `runtime/service.runtime.env` | generated compose or generated shell files |
+| Change one service's worker or scheduler shape, worker queues, tries, timeout or stop grace, or its pre-start jobs | Service contract | `deploy/service.yaml` `workloads` and `preDeployJobs` | `runtime/service.runtime.env` (render refuses those keys) or generated files |
+| Change one service's runtime naming, image fallback, runtime toggles, PgBouncer mode, worker mode, alias defaults, or kit-consumed fallbacks | Service repo runtime contract | `runtime/service.runtime.env` | generated compose or generated shell files |
 | Change runtime-kit pin, kit source, auto-fetch behavior, or sibling-kit preference | Service repo bootstrap contract | `runtime/runtime-kit.env` and copied `scripts/runtime/*.sh` when needed | generated wrappers |
 | Change secret bundle shape or secret source env names | Service repo secret contract | `runtime/secret-files.env` | generated secret helper scripts |
 | Add service-only env lines for app, worker, or scheduler | Service repo runtime extras | `runtime/env.*.extra` | generated compose |
-| Add service-specific provisioning or migration logic | Service repo hooks | `runtime/hooks/**` | generated `scripts/docker/*.sh` |
+| Add service-specific DB provisioning logic | Service repo DB-stage hooks | `runtime/hooks/{before-provision,after-provision-admin,after-provision-db}/*` | generated `scripts/docker/*.sh` |
+| Run an extra step before or after migration | The application, exposed as a contract job | an artisan command plus a `deploy/service.yaml` `preDeployJobs` entry; an app-stage hook may only `exec` that job | free-form logic in `runtime/hooks/{before,after}-migrate/*` |
 | Change generated compose structure, generated shell behavior, generated Octane or PgBouncer files, render or validate logic, the generated Vector config, the PID watchdog, or copied helper scripts for all services | Shared runtime kit | sibling `service-runtime-kit` repo | generated outputs in the service repo |
-| Change a service's GitLab CI pipeline: build, label, smoke, release, handoff | Shared CI kit | `service-ci-kit`, then the include `ref:` in the service's thin `.gitlab-ci.yml` | `service-runtime-kit` or generated runtime files |
+| Change a service's GitLab CI pipeline: build, label, smoke, release, handoff | Shared CI kit | `service-ci-kit`, then the include `ref:` in every consumer's thin `.gitlab-ci.yml`; follow `ci-kit-governance.md` | `service-runtime-kit`, generated runtime files, or `scripts/manual-release.*` copies |
 | Change Helm, Kubernetes, or OpenShift deployment behavior | Deployment repository | the `deploy` repository only; `service-ci-kit` has no cluster jobs | `service-ci-kit`, `service-runtime-kit`, or generated runtime files |
 
 ## Practical Examples
@@ -28,7 +30,7 @@ Examples:
 - `Disable app host publishing by setting the variable APP_PORT_ENV names to null.`
 - `Run this service without PgBouncer by setting pgbouncer_mode=off.`
 - `Use LOG_CHANNEL=stderr in this service so Docker logs are visible.`
-- `Rename the queue consumed by this service worker.`
+- `Rename the queue consumed by this service worker.` (in `deploy/service.yaml`)
 - `Add one more worker-only env line.`
 - `Run extra SQL or shell logic before or after DB provisioning.`
 

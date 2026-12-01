@@ -7,6 +7,7 @@ Use this map when runtime-kit behavior, generated Docker runtime files, Compose/
 1. Repository truth:
    - service repo runtime inputs under `runtime/`, copied wrappers under `scripts/runtime/`, generated outputs, `.env.example`, local `AGENTS.md`, and observed bootstrap logs.
 2. Shared kit truth:
+   - sibling `../service-ci-kit` source: `AGENTS.md`, `README.md`, `docs/readme/*`, `gitlab/*.yml`, `ci/scripts/*` and `CHANGELOG.md`, for CI and publisher behavior.
    - sibling `../service-runtime-kit` source, renderer templates, validation scripts, release notes, and the kit pin/fetch config in `runtime/runtime-kit.env`.
    - If a service uses a repo-local `.service-runtime-kit` cache, verify whether it is stale before trusting it.
 3. Official runtime sources:
