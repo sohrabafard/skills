@@ -77,7 +77,7 @@
 | `alaa-security-review` | بازبینی امنیتی: مرزهای اعتماد، authn و authz، جداسازی tenant، ورودی نامعتمد، SSRF، آپلود، رمزنگاری، و دکترین fail-closed | هر تغییری که مرز اعتماد یا دسترسی را جابه‌جا می‌کند |
 | `alaa-observability-soc` | سطح الزام و gate های telemetry: انتخاب سیگنال، بودجه cardinality، مرز histogram، sampling، burn-rate، شواهد SOC | افزودن یا تغییر سیگنال، هشدار، یا مسیر telemetry |
 | `alaa-controlled-ops` | مرز مالکیت بین package `alaa/controlled-ops` و سرویس مصرف‌کننده، و انتشار آن روی Satis | کار روی همان package یا سرویسی که آن را adopt کرده |
-| `service-runtime-kit-governance` | اینکه یک تغییر runtime در کدام لایه می‌نشیند و چرا، و دیباگ اختلاف بین خروجی تولیدشده و ورودی‌هایش | تغییر `runtime/*`، فایل‌های تولیدشده Compose، یا pin کردن نسخه kit |
+| `service-runtime-kit-governance` | اینکه یک تغییر runtime یا CI در کدام لایه (`service-runtime-kit`، `service-ci-kit` یا خود سرویس) می‌نشیند و چرا، دیباگ اختلاف بین خروجی تولیدشده و ورودی‌هایش، و به‌روزرسانی همهٔ مصرف‌کننده‌ها بعد از تغییر kit | تغییر `runtime/*`، `deploy/service.yaml` به‌عنوان ورودی runtime، فایل‌های تولیدشده Compose، `.gitlab-ci.yml`، `scripts/manual-release.*`، یا pin کردن نسخهٔ kit |
 | `alaa-prompting-guide` | **تنها مرجع سیاست مدل و effort.** نوشتن prompt، skill، تعریف agent، و فایل‌های `AGENTS.md`/`CLAUDE.md`؛ صاحب سیاست ساخت‌یافتهٔ pin ها، قرارداد فشرده‌سازیِ رفتار-حفظ و تعریف تخصصی `alaa-rule-writer` | هر سوالی درباره انتخاب مدل، سطح تلاش، نوشتن skill، یا کوتاه‌کردن متنی که رفتار agent دیگری را کنترل می‌کند |
 | `alaa-ponytail` | Smallest-complete-change mode | Select lite, full or ultra while retaining required proof |
 | `alaa-low-noise` | صرفه‌جویی در context و نظم خروجی، در هر دو runtime | کارهای طولانی که خروجی پرگو تولید می‌کنند |
