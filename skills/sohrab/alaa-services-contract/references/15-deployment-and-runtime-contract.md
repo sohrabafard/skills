@@ -50,6 +50,7 @@ Rules:
 - keep shared CI logic in `service-ci-kit`; do not copy shared `ci/scripts/*` trees or local semantic-release helper trees into service repositories
 - keep only these CI inputs in the app repo: `.gitlab-ci.yml`, `.releaserc.json`, `deploy/service.yaml`, and a `Dockerfile` (with a `runtime` target for the PHP pipeline); a service repository holds no releasable chart, release values, deploy job, or cluster credential, because deployment lives only in the `deploy` repository (the gateway's render-only `charts/gateway` is image content)
 - when shared CI behavior must change, update `service-ci-kit` first, release a new kit tag, and then bump the include `ref:` in service repositories
+- for the kit change procedure, regenerating `<repo>/scripts/manual-release.*`, and updating every consumer after a kit release, follow `service-runtime-kit-governance` `references/ci-kit-governance.md`
 - load `$alaa-gitlab-ci-cd` for GitLab authoring, validation, and debugging, but keep the Ala fleet policy in this skill instead of moving it into the generic GitLab skill
 - if a repository cannot use `service-ci-kit`, report the blocker explicitly instead of silently reintroducing a repo-owned pipeline
 
