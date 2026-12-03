@@ -33,6 +33,11 @@ judgment cannot be debugged. Exact detail lives in `references/`; this file rout
   policies, role-to-permission maps, or role-dependent behaviour; roles may be retained only as
   non-authoritative observability metadata. `references/28-backend-permission-authorization-and-role-freeze.md`
   owns the freeze and its activation gate.
+- CORS belongs to the gateway and, at most, the client (owner ruling, 2026-12-04). No other backend service or
+  internal engine handles it: add no CORS code, header, setting or test there, require no CORS parity between its
+  delivery paths, and open no finding, follow-up or owner question about its missing, different or default CORS
+  values. Leave existing backend values unchanged unless the owner asks. The `gateway` repository owns the gateway
+  rules in `<repo>/docs/shared/30-cors.md`.
 - Logs, traces, metrics, and exception evidence are part of done for every long-lived Ala service.
 - Keep reference paths relative to this skill folder and repository paths repo-relative, so the skill works
   on any machine.
