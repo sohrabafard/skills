@@ -83,7 +83,12 @@ derivative in `80-review-gates.md`, "masked or minimized" in
 `alaa-services-contract references/21-alaa-platform-observability-directive.md`, and "adds no filtering" above: the
 policy's filtering applies to direct delivery too.
 
-**Engineering choice under the ruling.** Each item is explicitly changeable without a new ruling:
+**Owner ruling, 2026-12-04 (capture timing).** Option B, recorded on `alaa-l8ffe.9`; applies to `auth`, `content`,
+and `comment`. For a publish failure, Sentry raises one issue per `[code, message_type]` per outage episode. A
+confirmed publish of that type ends the episode, so the next failure raises a new one. Unroutable and
+misconfigured-publisher failures are captured at once. The broker-outage threshold is each service's own.
+
+**Engineering choice under the 2026-12-04 data ruling above.** Each item is explicitly changeable without a new ruling:
 
 - The SDK's default-PII option stays off. The service sends each allowed field explicitly.
 - **Default mode** (`SENTRY_SANITIZATION_ENABLED` unset or false) sends: log body and attributes, exception message
@@ -99,10 +104,6 @@ policy's filtering applies to direct delivery too.
   request body (including query bindings and PostgreSQL `DETAIL` rows in exception messages). Match by key name, with
   camelCase split, and by value pattern, Persian and Arabic digits included.
 - The redact-when-unclear rule in `80-review-gates.md` stays in force. The scrub hooks fail closed.
-- **Capture timing** (owner ruling, 2026-12-04, option B recorded on `alaa-l8ffe.9`; applies to `auth`, `content`,
-  and `comment`): for a publish failure, Sentry raises one issue per `[code, message_type]` per outage episode. A
-  confirmed publish of that type ends the episode, so the next failure raises a new one. Unroutable and
-  misconfigured-publisher failures are captured at once. The broker-outage threshold is each service's own.
 
 ## Profiling
 
