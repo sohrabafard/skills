@@ -100,7 +100,8 @@ misconfigured-publisher failures are captured at once. The broker-outage thresho
   `alaa-services-contract references/21-alaa-platform-observability-directive.md`; every other personal or sensitive
   class: national code, email, IP address, postal address and postal code, birth date, card number or PAN, IBAN;
   password, secret, token, API, private and signing keys, cookie, session, `Authorization` and `Bearer`, OTP,
-  verification, TOTP and recovery codes, raw `X-Access`, full JWT, TOTP secret, `otpauth_uri`, URL userinfo, and
+  verification, TOTP and recovery codes, raw `X-Access`, full JWT, TOTP secret, `otpauth_uri`, URL userinfo, the
+  `X-Location-*` user location and school headers, the raw incoming `baggage` request header, and
   request body (including query bindings and PostgreSQL `DETAIL` rows in exception messages). Match by key name, with
   camelCase split, and by value pattern, Persian and Arabic digits included.
 - The redact-when-unclear rule in `80-review-gates.md` stays in force. The scrub hooks fail closed.
