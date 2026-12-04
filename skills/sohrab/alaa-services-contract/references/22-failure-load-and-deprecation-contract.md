@@ -225,6 +225,27 @@ A call is retried only when repeating it cannot produce a second effect. There i
   when the route says nothing, returns its normal success response and emits `queue.publish.failed` with
   code `QUEUE_PUBLISH_FAILED`.
 
+### An outbox message the broker returns as unroutable
+
+Owner ruling 2026-12-04; binds `auth`, `content`, and `comment`. Status: `95-fleet-conformance.md`. A
+message published with `mandatory` that the broker returns as unroutable (no queue is bound for its type):
+
+- Is never terminal, and consumes no attempt.
+- Every row a relay pass claims ends that pass published, failed through the generic failure path, or
+  released to a time beyond the pass.
+- The release delay is `min(cap, max(60, age / 2))` seconds. `age` is measured from the row's `created_at`.
+  `cap` is `OUTBOX_RETRY_MAX_DELAY_SECONDS`, default `600`.
+- A pass makes at most one broker call per unbound type. It then holds every due pending row of that type
+  together, so rows of bound types are not starved. Releasing page by page starved them at 100k held rows.
+- A pass emits one aggregated log per unbound type. Sentry capture follows
+  `alaa-observability-soc references/60-sentry-and-profiling.md`.
+- Alert on the oldest pending row's age, measured from `created_at`, at about 15 minutes.
+- A type is retired only through an existing, separately approved quarantine procedure.
+- The code names differ, and both stay because codes are append-only: `OUTBOX_EVENT_CONSUMER_UNBOUND`
+  (`auth`) and `OUTBOX_PUBLISH_UNROUTABLE` (`comment`). The counter is `alaa_queue_messages_published_total`
+  (`24-metric-registry.md`); its outcome values differ per service and are recorded in
+  `95-fleet-conformance.md`.
+
 ### Redis, ClickHouse, or another optional dependency unreachable
 
 - A dependency marked `required: false` in the `/api/ready` envelope must not fail a product request when

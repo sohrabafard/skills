@@ -142,6 +142,22 @@ and `30-trusted-ingress-and-laravel-contract.md`.
 | ClickHouse fleet variables (`CLICKHOUSE_HOST`, `CLICKHOUSE_PORT`, `CLICKHOUSE_HTTP_PORT`, `CLICKHOUSE_TRANSPORT`) | Unverified: no kit configkit, deploy `sharedInputs` or consumer source was read. | none |
 | Class `go` naming in `deploy/service.yaml` (`serviceNameIsRelease`, `<service>-<workload>`, `{serviceName}:{containerPort}`) | Unverified: no deploy, gateway or consumer source was read. | none |
 
+## 2026-12-04 owner rulings
+
+Status on 2026-12-04 as reported in Beads; source was not re-read here. Every change below is local and
+unreleased; none is deployed. The rules live in `22-failure-load-and-deprecation-contract.md` (unroutable
+outbox), `15-deployment-and-runtime-contract.md` (WA snapshot job) and
+`alaa-observability-soc references/60-sentry-and-profiling.md` (Sentry data policy).
+
+| Surface | Observation | Evidence |
+|---|---|---|
+| Unroutable outbox, `comment` | Implementing. Code `OUTBOX_PUBLISH_UNROUTABLE`; `alaa_queue_messages_published_total` outcome values `published`, `unroutable` (one per broker return), `unavailable`, `misconfigured`. | Beads `alaa-9t7d0.4` |
+| Unroutable outbox, `content` | Implementing. | Beads `alaa-nlo9s.7` |
+| Unroutable outbox, `auth` | Partial: already non-terminal with capped backoff, but publishes and logs per row. Code `OUTBOX_EVENT_CONSUMER_UNBOUND`; outcome values `success`, `failure`, `unroutable`, `dead_lettered`, per row. | Beads `alaa-1akzu.8` |
+| WA snapshot job | Deploy's automatic bootstrap and the WA side are pending. `content` and `comment` conformance not surveyed. | Beads `alaa-9t7d0.6` |
+| WA snapshot job, `entitlement-api` | Not bound by the ruling; in progress, not merged. Exits `0`, `1` failed, `2` usage error or previous run pending, `4` lock held; no `5`, because it locks in PostgreSQL. | Beads `alaa-9t7d0.9` |
+| Sentry data policy, `auth`, `content`, `comment` | Not surveyed. | Beads `alaa-9t7d0`, `alaa-nlo9s.6` |
+
 ## How to refresh this file
 
 **2026-10-18 ownership consolidation, no consumer re-survey.** Pagination defaults moved from keyset

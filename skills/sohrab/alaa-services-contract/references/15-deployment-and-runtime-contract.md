@@ -193,6 +193,28 @@ entrypoint carries three backstops for every role it renders; a service changes 
 `20-operational-and-observability-contract.md` owns the event's fields. The watchdog needs a finite PID limit on
 the workload; an unlimited controller gives it no ceiling. A Go service does not run this entrypoint.
 
+## WA snapshot job
+
+Owner ruling 2026-12-04; binds `content` and `comment`. Status: `95-fleet-conformance.md`. The job is the
+contract's `onDemandJobs.waSnapshot`.
+
+- It is single-flight, through `Cache::lock` on Redis, and safe to rerun.
+- It exits `0` only when delivery is confirmed. It never decides whether WA has data.
+- Inside the lock, before it writes the start marker: when an earlier run of the service still has pending
+  rows, it writes nothing, drains that run, and exits with that run's status
+  (code `WA_SNAPSHOT_PREVIOUS_RUN_PENDING`).
+- Deploy runs the bootstrap automatically only when WA lacks initial data, at most once per Deploy. The
+  manual operator job stays. This replaces the 2026-12-03 manual-only ruling.
+
+| Exit | Meaning |
+|---|---|
+| `0` | delivery confirmed |
+| `1` | failed or crashed |
+| `2` | not yet confirmed, a missing binding included |
+| `3` | invalid input |
+| `4` | another run holds the lock |
+| `5` | the lock store is unavailable or the lock was lost |
+
 ## Shared Docker network contract
 
 The canonical Ala shared Docker network is:

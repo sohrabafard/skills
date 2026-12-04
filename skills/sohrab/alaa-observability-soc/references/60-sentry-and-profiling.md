@@ -66,8 +66,28 @@ No, and the reason is specific. Dated 2026-07; version-sensitive, re-check `90-s
 
 Validation before calling a Sentry integration done: outbound connectivity confirmed; one controlled test exception sent
 from a non-production environment and observed arriving with the expected environment and release; sensitive fields
-confirmed absent from the received event; trace and profile rates confirmed at the intended values; and the platform
+(under the fleet data policy below, the fields it removes) confirmed absent from the received event; trace and profile rates confirmed at the intended values; and the platform
 OTLP path confirmed still carrying exceptions with Sentry disabled.
+
+## Fleet Sentry data policy: `auth`, `content`, `comment`
+
+Owner ruling 2026-12-04. This is the approved written data policy the default-PII gate above requires, for these three
+services only. It overrides the field-by-field redaction in `80-review-gates.md` for exactly the data it sends.
+Conformance: `alaa-services-contract references/95-fleet-conformance.md`.
+
+- **Default mode** sends debuggable data: log body and attributes, exception message and stack, breadcrumbs, event and
+  transaction data, codes, `message_type`, resource and request ids, mobile numbers, and person names. Stack frame
+  variables are dropped.
+- **Strict projections** turn on only when `SENTRY_SANITIZATION_ENABLED` is explicitly true.
+- **Removed in both modes:** password, secret, token, keys, cookie, session, `Authorization` and `Bearer`, OTP or
+  verification code, URL userinfo, request body (including query bindings and PostgreSQL `DETAIL` rows in exception
+  messages), national code, and email. Match by key name, with camelCase split, and by value pattern, Persian and
+  Arabic digits included.
+- The scrub hooks fail closed.
+- **Exception:** `auth`'s 2026-11-13 national-code mismatch event keeps its fields (owner, 2026-12-04).
+- **Capture timing:** one Sentry issue per `[code, message_type]` per process, including for an unroutable outbox
+  message (`alaa-services-contract references/22-failure-load-and-deprecation-contract.md`). This timing is subject to
+  change: the owner is reconsidering it.
 
 ## Profiling
 
