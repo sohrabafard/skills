@@ -151,9 +151,9 @@ outbox), `15-deployment-and-runtime-contract.md` (WA snapshot job) and
 
 | Surface | Observation | Evidence |
 |---|---|---|
-| Unroutable outbox, `comment` | Implementing. Code `OUTBOX_PUBLISH_UNROUTABLE`; `alaa_queue_messages_published_total` outcome values `published`, `unroutable` (one per broker return), `unavailable`, `misconfigured`. | Beads `alaa-9t7d0.4` |
-| Unroutable outbox, `content` | Implementing; code and outcome values pending. | Beads `alaa-nlo9s.7` |
-| Unroutable outbox, `auth` | Partial: already non-terminal with capped backoff, but publishes and logs per row. Code `OUTBOX_EVENT_CONSUMER_UNBOUND`; outcome values `success`, `failure`, `unroutable`, `dead_lettered`, per row. | Beads `alaa-1akzu.8` |
+| Unroutable outbox, `comment` | Merged locally 2026-12-04 (`comment-service` `6a39589`). Code `OUTBOX_PUBLISH_UNROUTABLE`; `alaa_queue_messages_published_total` outcome values `published`, `unroutable` (one per broker return), `unavailable`, `misconfigured`. Episode dedupe is in worker memory, so a recycled worker captures a continuing episode again. | Beads `alaa-9t7d0.4` (open for live acceptance) |
+| Unroutable outbox, `content` | Merged locally (`content` `32e301c`, reported by the content session); code and outcome values not surveyed. | Beads `alaa-nlo9s.7` |
+| Unroutable outbox, `auth` | Merged locally (`auth` `e7b839a8`): one broker call per unbound type per pass, no attempt consumed, every due row of the type held with `min(600, max(60, age/2))`, one aggregated `OUTBOX_EVENT_CONSUMER_UNBOUND` line with `held_rows` and `hold_failed`; outcome `unroutable` once per broker return; `outbox_events.last_error` gains the value `publish_stuck`. Address keys with any prefix are still sent to Sentry (`alaa-x59dr`). | Beads `alaa-1akzu.8`, `alaa-vcre9`; commit `e7b839a8` |
 | WA snapshot job | Deploy's automatic bootstrap and the WA side are pending. `content` and `comment` conformance not surveyed. | Beads `alaa-9t7d0.6` |
 | WA snapshot job, `entitlement-api` | Not bound by the ruling; in progress, not merged. Exits `0`, `1` failed, `2` usage error or previous run pending, `4` lock held; no `5`, because it locks in PostgreSQL. | lead dispatch; no Beads record read |
 | Sentry data policy, `auth`, `content`, `comment` | Not surveyed. | Beads `alaa-9t7d0`, `alaa-nlo9s.6` |

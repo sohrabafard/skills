@@ -247,6 +247,8 @@ across the three services:
   together, so rows of bound types are not starved. Releasing page by page starved them at 100k held rows.
 - A pass emits one aggregated log per unbound type. Sentry capture timing is in
   `alaa-observability-soc references/60-sentry-and-profiling.md`.
+- In-memory dedupe cannot hold an outage episode when each relay pass is a new process: such a relay keeps the
+  episode state in durable data.
 - Alert on `alaa_outbox_oldest_age_seconds`, measured from `created_at`, at about 15 minutes.
 - An unroutable return is counted on `alaa_queue_messages_published_total` (`24-metric-registry.md`) with
   outcome `unroutable`. The counting unit and the other outcome values differ per service
