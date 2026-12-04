@@ -99,9 +99,10 @@ policy's filtering applies to direct delivery too.
   request body (including query bindings and PostgreSQL `DETAIL` rows in exception messages). Match by key name, with
   camelCase split, and by value pattern, Persian and Arabic digits included.
 - The redact-when-unclear rule in `80-review-gates.md` stays in force. The scrub hooks fail closed.
-- **Capture timing:** for an unroutable outbox message
-  (`alaa-services-contract references/22-failure-load-and-deprecation-contract.md`), Sentry raises one issue per
-  `[code, message_type]` per process. This timing is explicitly changeable.
+- **Capture timing** (owner ruling, 2026-12-04, option B recorded on `alaa-l8ffe.9`; applies to `auth`, `content`,
+  and `comment`): for a publish failure, Sentry raises one issue per `[code, message_type]` per outage episode. A
+  confirmed publish of that type ends the episode, so the next failure raises a new one. Unroutable and
+  misconfigured-publisher failures are captured at once. The broker-outage threshold is each service's own.
 
 ## Profiling
 
