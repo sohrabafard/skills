@@ -44,6 +44,10 @@ browser key names and value injection from the target repository's approved buil
 do not infer a browser environment fallback from a server SDK. A new shared key needs a deliberate entry
 here before it is treated as a fleet contract.
 
+Server key `SENTRY_SANITIZATION_ENABLED` (`auth`, `content`, `comment`): default off; only an explicit true turns on
+the strict projections. Its policy is *Fleet Sentry data policy* in
+`alaa-observability-soc references/60-sentry-and-profiling.md`.
+
 The frontend owner selects browser and SSR SDKs against the target's pinned versions and current official
 documentation; /alaa-quasar-app-vite-v3 owns Quasar wiring. PHP/Composer package choices remain with
 /alaa-laravel-architecture and /alaa-php-clean-code. Requirement levels, privacy, public-DSN versus secret-token
@@ -140,6 +144,9 @@ JWT, a raw `X-Access` value, a TOTP secret, `otpauth_uri`, a TOTP code, or a rec
 token-level correlation use the token `jti`, a short fingerprint, or a stable internal code. Full request
 bodies and PII appear only where an approved, audited flow allows it, masked or minimized; whether a given
 flow is approved is `/alaa-security-review`'s and `/alaa-observability-soc`'s call, not a per-service one.
+For Sentry in `auth`, `content`, and `comment`, the approved flow is *Fleet Sentry data policy* in
+`alaa-observability-soc references/60-sentry-and-profiling.md`; for its allowed fields only, it overrides
+"masked or minimized".
 
 ## Prometheus endpoint
 

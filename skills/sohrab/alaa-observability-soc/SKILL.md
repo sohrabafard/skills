@@ -38,7 +38,8 @@ These bind on every Alaa service: a repo satisfies each one or carries a blockin
   Fail-closed telemetry ships only on a written operator request.
 - Secrets, credentials, tokens, session values, raw PII, unrestricted payloads, and customer-private content never enter
   logs, span attributes, metric labels, alert annotations, Sentry contexts, or SOC exports. Emit a stable internal
-  reference an authorised human can resolve in the source system instead.
+  reference an authorised human can resolve in the source system instead. Exception: the Sentry data `auth`,
+  `content`, and `comment` send under *Fleet Sentry data policy* in `references/60-sentry-and-profiling.md`.
 - Metric labels stay inside the series budget in `references/30-quantitative-budgets.md`. High-cardinality values live in
   traces and logs, reached through `trace_id`.
 - Every security or audit event is structured, timestamped, queryable, and carries the trace and request identity of the
