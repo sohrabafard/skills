@@ -195,16 +195,22 @@ the workload; an unlimited controller gives it no ceiling. A Go service does not
 
 ## WA snapshot job
 
-Owner ruling 2026-12-04; binds `content` and `comment`. Status: `95-fleet-conformance.md`. The job is the
-contract's `onDemandJobs.waSnapshot`.
+The job is the contract's `onDemandJobs.waSnapshot` in `content` and `comment`. Status:
+`95-fleet-conformance.md`.
 
-- It is single-flight, through `Cache::lock` on Redis, and safe to rerun.
+**Owner ruling, 2026-12-04** (replaces the 2026-12-03 manual-only ruling). Deploy runs the bootstrap
+automatically only when WA lacks initial data. The job is safe against repetition and concurrency. The
+manual operator job stays, for repair.
+
+**Engineering choice under the ruling.** Each item is explicitly changeable without a new ruling:
+
+- Deploy runs it at most once per Deploy.
+- It is single-flight, through `Cache::lock` on Redis.
 - It exits `0` only when delivery is confirmed. It never decides whether WA has data.
 - Inside the lock, before it writes the start marker: when an earlier run of the service still has pending
   rows, it writes nothing, drains that run, and exits with that run's status
   (code `WA_SNAPSHOT_PREVIOUS_RUN_PENDING`).
-- Deploy runs the bootstrap automatically only when WA lacks initial data, at most once per Deploy. The
-  manual operator job stays. This replaces the 2026-12-03 manual-only ruling.
+- Its exit codes are in the table below.
 
 | Exit | Meaning |
 |---|---|

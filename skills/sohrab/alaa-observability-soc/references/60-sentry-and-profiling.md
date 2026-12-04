@@ -71,23 +71,38 @@ OTLP path confirmed still carrying exceptions with Sentry disabled.
 
 ## Fleet Sentry data policy: `auth`, `content`, `comment`
 
-Owner ruling 2026-12-04. This is the approved written data policy the default-PII gate above requires, for these three
-services only. It overrides the field-by-field redaction in `80-review-gates.md` for exactly the data it sends.
+This is the approved written data policy the default-PII gate above requires, for these three services only.
 Conformance: `alaa-services-contract references/95-fleet-conformance.md`.
 
-- **Default mode** sends debuggable data: log body and attributes, exception message and stack, breadcrumbs, event and
-  transaction data, codes, `message_type`, resource and request ids, mobile numbers, and person names. Stack frame
-  variables are dropped.
-- **Strict projections** turn on only when `SENTRY_SANITIZATION_ENABLED` is explicitly true.
-- **Removed in both modes:** password, secret, token, keys, cookie, session, `Authorization` and `Bearer`, OTP or
-  verification code, URL userinfo, request body (including query bindings and PostgreSQL `DETAIL` rows in exception
-  messages), national code, and email. Match by key name, with camelCase split, and by value pattern, Persian and
-  Arabic digits included.
-- The scrub hooks fail closed.
-- **Exception:** `auth`'s 2026-11-13 national-code mismatch event keeps its fields (owner, 2026-12-04).
+**Owner ruling, 2026-12-04.** Sentry data is not over-stripped: it carries enough to debug and prove a failure. Only
+`SENTRY_SANITIZATION_ENABLED` makes it stricter. Of personal identifiers, only mobile or phone numbers and person names
+may be sent. `auth`'s 2026-11-13 national-code mismatch event keeps its fields in both modes; the `auth` repository
+owner owns that event.
+
+For these three services and these allowed fields only, the policy overrides the platform invariant and the phone
+derivative in `80-review-gates.md`, "masked or minimized" in
+`alaa-services-contract references/21-alaa-platform-observability-directive.md`, and "adds no filtering" above: the
+policy's filtering applies to direct delivery too.
+
+**Engineering choice under the ruling.** Each item is explicitly changeable without a new ruling:
+
+- The SDK's default-PII option stays off. The service sends each allowed field explicitly.
+- **Default mode** (`SENTRY_SANITIZATION_ENABLED` unset or false) sends: log body and attributes, exception message
+  and stack, breadcrumbs, event and transaction data, codes, `message_type`, resource and request ids, mobile or phone
+  numbers, and person names. Stack frame variables are dropped.
+- **Strict mode** (`SENTRY_SANITIZATION_ENABLED` explicitly true) sends only the service's closed allow-list
+  projections, which also remove mobile or phone numbers and person names.
+- **Removed in both modes:** every value on the never-write list in
+  `alaa-services-contract references/21-alaa-platform-observability-directive.md`; every other personal or sensitive
+  class: national code, email, IP address, postal address and postal code, birth date, card number or PAN, IBAN;
+  password, secret, token, API, private and signing keys, cookie, session, `Authorization` and `Bearer`, OTP,
+  verification, TOTP and recovery codes, raw `X-Access`, full JWT, TOTP secret, `otpauth_uri`, URL userinfo, and
+  request body (including query bindings and PostgreSQL `DETAIL` rows in exception messages). Match by key name, with
+  camelCase split, and by value pattern, Persian and Arabic digits included.
+- The redact-when-unclear rule in `80-review-gates.md` stays in force. The scrub hooks fail closed.
 - **Capture timing:** for an unroutable outbox message
   (`alaa-services-contract references/22-failure-load-and-deprecation-contract.md`), Sentry raises one issue per
-  `[code, message_type]` per process. This timing is subject to change: the owner is reconsidering it.
+  `[code, message_type]` per process. This timing is explicitly changeable; the owner is reconsidering it.
 
 ## Profiling
 

@@ -39,9 +39,10 @@ Rules:
   reversible by enumeration.
 - When a field's class is unclear, redact it and emit a stable internal reference an authorised human can resolve in the
   source system. An unclassified field shipped is a decision made by default.
-- Override (owner, 2026-12-04): for Sentry events from `auth`, `content`, and `comment`, the platform invariant and the
-  redact-when-unclear rule above and the phone derivative below do not apply to the data the fleet Sentry data policy sends, such as mobile numbers
-  and person names. Every other field, signal, and service stays bound. Policy: `60-sentry-and-profiling.md`.
+- Override (owner, 2026-12-04): for Sentry events from `auth`, `content`, and `comment`, the platform invariant above
+  and the phone derivative below do not apply to the fields the fleet Sentry data policy sends, and of personal
+  identifiers only mobile or phone numbers and person names. The redact-when-unclear rule stays in force. Every other
+  field, signal, and service stays bound. Policy: `60-sentry-and-profiling.md`.
 
 ### Permitted phone derivative
 

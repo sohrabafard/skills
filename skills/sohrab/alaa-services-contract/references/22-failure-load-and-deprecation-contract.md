@@ -227,24 +227,31 @@ A call is retried only when repeating it cannot produce a second effect. There i
 
 ### An outbox message the broker returns as unroutable
 
-Owner ruling 2026-12-04; binds `auth`, `content`, and `comment`. Status: `95-fleet-conformance.md`. A
-message published with `mandatory` that the broker returns as unroutable (no queue is bound for its type):
+Applies to a message published with `mandatory` that the broker returns as unroutable (no queue is bound
+for its type). Status: `95-fleet-conformance.md`.
 
-- Is never terminal, and consumes no attempt.
-- Every row a relay pass claims ends that pass published, failed through the generic failure path, or
-  released to a time beyond the pass.
+**Owner ruling, 2026-12-04.** Uniform across `auth`, `content`, and `comment`. The message is never
+terminal and consumes no attempt. Its handling must not loop or degrade the system. Retiring a type
+needs owner approval; this pack defines no quarantine procedure.
+
+**Engineering choice under the ruling.** Each item is explicitly changeable without a new ruling, uniformly
+across the three services:
+
+- An unroutable row is only released, never failed. Every row a relay pass claims ends that pass
+  published, failed through the generic failure path for any other cause, or released to a time beyond
+  the pass.
 - The release delay is `min(cap, max(60, age / 2))` seconds. `age` is measured from the row's `created_at`.
   `cap` is `OUTBOX_RETRY_MAX_DELAY_SECONDS`, default `600`.
 - A pass makes at most one broker call per unbound type. It then holds every due pending row of that type
   together, so rows of bound types are not starved. Releasing page by page starved them at 100k held rows.
-- A pass emits one aggregated log per unbound type. Sentry capture follows
+- A pass emits one aggregated log per unbound type. Sentry capture timing is in
   `alaa-observability-soc references/60-sentry-and-profiling.md`.
-- Alert on the oldest pending row's age, measured from `created_at`, at about 15 minutes.
-- A type is retired only through an existing, separately approved quarantine procedure.
-- The code names differ, and both stay because codes are append-only: `OUTBOX_EVENT_CONSUMER_UNBOUND`
-  (`auth`) and `OUTBOX_PUBLISH_UNROUTABLE` (`comment`). The counter is `alaa_queue_messages_published_total`
-  (`24-metric-registry.md`); its outcome values differ per service and are recorded in
-  `95-fleet-conformance.md`.
+- Alert on `alaa_outbox_oldest_age_seconds`, measured from `created_at`, at about 15 minutes.
+- An unroutable return is counted on `alaa_queue_messages_published_total` (`24-metric-registry.md`) with
+  outcome `unroutable`. The counting unit and the other outcome values differ per service
+  (`95-fleet-conformance.md`).
+- Each code stays, because codes are append-only: `OUTBOX_EVENT_CONSUMER_UNBOUND` (`auth`) and
+  `OUTBOX_PUBLISH_UNROUTABLE` (`comment`). `content`'s code is pending.
 
 ### Redis, ClickHouse, or another optional dependency unreachable
 
