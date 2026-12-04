@@ -22,7 +22,7 @@ Every generated file in the repository is byte-identical to what a fresh render 
 
 A kit change is finished only after every consumer has taken it: bumped the pin or include `ref:`, regenerated, validated and committed. Report each consumer not yet updated as pending, by name.
 
-Keep repositories decoupled. Add no new read of a sibling checkout, no copy kept in sync with another repository, and no cross-repository snapshot or parity test. A value copied from another repository carries a one-line source comment and is updated by hand. The existing sibling sources that `references/change-routing.md` and each kit's `AGENTS.md` name remain supported.
+Keep repositories decoupled. Add no new read of a sibling checkout, no copy kept in sync with another repository, and no cross-repository snapshot or parity test. A value copied from another repository carries a one-line source comment and is updated by hand. The existing sibling sources that `references/change-routing.md`, `references/ci-kit-governance.md` "Coupling" and each kit's `AGENTS.md` name remain supported.
 
 ## Ownership Model
 
@@ -82,7 +82,7 @@ The work is complete only when all of these hold:
 - No generated file was hand-edited as the final fix.
 - Generated outputs affected by the change were regenerated.
 - For a runtime change: `bash scripts/runtime/validate-runtime.sh` exited `0` (on a kit that writes `scripts/docker/runtime-render.stamp`, this also proves the stamp matches), or the blocker was named explicitly.
-- For a CI kit change: `bash tests/run.sh` reported `<n> passed, 0 failed` and `bash scripts/sync-manual-release.sh --check` passed.
+- For a CI kit change: `bash tests/run.sh` reported `<n> passed, 0 failed`.
 - For any kit change: the rollout rule under "Goal" holds.
 - The diff matches the intended behavior and carries no secret material.
 
