@@ -85,9 +85,9 @@ Conformance: `alaa-services-contract references/95-fleet-conformance.md`.
   Arabic digits included.
 - The scrub hooks fail closed.
 - **Exception:** `auth`'s 2026-11-13 national-code mismatch event keeps its fields (owner, 2026-12-04).
-- **Capture timing:** one Sentry issue per `[code, message_type]` per process, including for an unroutable outbox
-  message (`alaa-services-contract references/22-failure-load-and-deprecation-contract.md`). This timing is subject to
-  change: the owner is reconsidering it.
+- **Capture timing:** for an unroutable outbox message
+  (`alaa-services-contract references/22-failure-load-and-deprecation-contract.md`), Sentry raises one issue per
+  `[code, message_type]` per process. This timing is subject to change: the owner is reconsidering it.
 
 ## Profiling
 

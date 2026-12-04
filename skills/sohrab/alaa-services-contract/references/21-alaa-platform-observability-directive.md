@@ -140,6 +140,8 @@ JWT, a raw `X-Access` value, a TOTP secret, `otpauth_uri`, a TOTP code, or a rec
 token-level correlation use the token `jti`, a short fingerprint, or a stable internal code. Full request
 bodies and PII appear only where an approved, audited flow allows it, masked or minimized; whether a given
 flow is approved is `/alaa-security-review`'s and `/alaa-observability-soc`'s call, not a per-service one.
+For Sentry in `auth`, `content`, and `comment`, the approved flow is *Fleet Sentry data policy* in
+`alaa-observability-soc references/60-sentry-and-profiling.md`.
 
 ## Prometheus endpoint
 
