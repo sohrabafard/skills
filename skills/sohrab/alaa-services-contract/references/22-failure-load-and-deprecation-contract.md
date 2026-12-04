@@ -231,8 +231,9 @@ Applies to a message published with `mandatory` that the broker returns as unrou
 for its type). Status: `95-fleet-conformance.md`.
 
 **Owner ruling, 2026-12-04.** Uniform across `auth`, `content`, and `comment`. The message is never
-terminal and consumes no attempt. Its handling must not loop or degrade the system. Retiring a type
-needs owner approval; this pack defines no quarantine procedure.
+terminal and consumes no attempt. Its handling must not loop or degrade the system.
+
+**Gate.** Retiring a type needs owner approval; this pack defines no quarantine procedure.
 
 **Engineering choice under the ruling.** Each item is explicitly changeable without a new ruling, uniformly
 across the three services:

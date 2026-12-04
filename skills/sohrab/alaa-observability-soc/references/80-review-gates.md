@@ -41,7 +41,7 @@ Rules:
   source system. An unclassified field shipped is a decision made by default.
 - Override (owner, 2026-12-04): for Sentry events from `auth`, `content`, and `comment`, the platform invariant above
   and the phone derivative below do not apply to the fields the fleet Sentry data policy sends, and of personal
-  identifiers only mobile or phone numbers and person names. The redact-when-unclear rule stays in force. Every other
+  identifiers only mobile numbers and person names. The redact-when-unclear rule stays in force. Every other
   field, signal, and service stays bound. Policy: `60-sentry-and-profiling.md`.
 
 ### Permitted phone derivative
