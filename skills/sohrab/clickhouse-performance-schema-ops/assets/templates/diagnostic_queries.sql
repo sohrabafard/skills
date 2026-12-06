@@ -152,6 +152,9 @@ ORDER BY sum(data_compressed_bytes) DESC;
 
 -- ---------------------------------------------------------------------------
 -- Schema drift: does the deployed table still match the DDL file?
+-- Before you compare `type` with the DDL, apply the state-version rule in
+-- references/80-proof-and-validation.md, "Prove the deployed schema matches
+-- the declared schema".
 -- ---------------------------------------------------------------------------
 
 SELECT name, type, default_kind, default_expression, position
