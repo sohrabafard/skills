@@ -158,6 +158,22 @@ outbox), `15-deployment-and-runtime-contract.md` (WA snapshot job) and
 | WA snapshot job, `entitlement-api` | Not bound by the ruling; in progress, not merged. Exits `0`, `1` failed, `2` usage error or previous run pending, `4` lock held; no `5`, because it locks in PostgreSQL. | lead dispatch; no Beads record read |
 | Sentry data policy, `auth`, `content`, `comment` | Not surveyed. | Beads `alaa-9t7d0`, `alaa-nlo9s.6` |
 
+## Audit ledger — 2026-12-07
+
+Read-only source survey on 2026-12-07 against `34-audit-ledger-contract.md`; nothing was run. No service exposes
+`GET /internal/audit/v1/events` yet. Rows marked unverified were not read.
+
+| Service | Recorded today | Gap against the contract | Evidence |
+|---|---|---|---|
+| `auth` | `audit_logs` (`AuditLogService::record`): roles, permissions, admin scopes, TOTP, sessions, campaigns, profile, registration policy | Step-up proof id only in `metadata` (`step_up_proof_id`); no `permission_used`, `request_id` or `trace_id` column; actor stored as the internal integer; non-`required` records can be skipped; refused admin actions are log-only | `app/Services/AuditLogService.php:35-77`; `app/Services/Authorization/*Service.php` |
+| `entitlement-api` | `grant_revisions` (allow and deny, actor, reason, `request_id`, `trace_id`, `source_command_id`), linked by `grant_revision_id` through `grant_reflection_tasks` to the reflection outcome | No TOTP proof id or permission column; `POST /api/v1/admin/expansions/object-access` has no audit row; `explain-*` and `effective-by-subject` reads are log-only (`security.audit.attempt`) | `migrations/000001_phase_02_write_path.up.sql`; `migrations/000026_*.up.sql`; `internal/httpserver/access_observability.go:33` |
+| `content` | `controlled_operation_audit_logs` for bulk operations only | Direct admin create, update and delete of course, set, content, timepoint, goal and source have no audit row | `routes/api.php:87-132` |
+| `comment-service` | `moderation_actions` | Target closure and reopen and the moderator roster have no audit row; no `request_id`, `trace_id` or TOTP | `app/Services/TargetClosureService.php:57` |
+| `news` | `news_audit_log` in the same transaction, with `request_id` | Step-up proof id not stored; reader-list and visibility-diagnostics reads are log-only | `db/migrations/00001_news_schema.sql:83`; `internal/infrastructure/secevents` |
+| `wa` | nothing | Per-member report and member-list reads have no audit record | `docs/contracts/wa/openapi.yaml` (`/api/v1/reports/members`, `/members/{member_id}`) |
+| `authz-sidecar` | cache-clear log events only | No durable row; `authz.cache.clear_refused` is sampled | `internal/httpserver/clear_audit.go` |
+| `authz-openfga`, `tusd`, deploy and operator actions | unverified | Model activation, file deletion, deploy, direct database change, Redis flush and broker replay need a ledger record | none |
+
 ## How to refresh this file
 
 **2026-10-18 ownership consolidation, no consumer re-survey.** Pagination defaults moved from keyset

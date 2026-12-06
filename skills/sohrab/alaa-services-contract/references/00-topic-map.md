@@ -26,6 +26,9 @@ Use this file to choose the smallest reference file that owns the rule you need.
 - `Mode A+++ - Outbound messaging provider contract`
   - Use when a service calls an external messaging provider (an SMS gateway such as Magfa, a messenger such as Bale Safir) directly: the provider adapter port and registry, outcome, error-class and transport-signal vocabulary, sender lines (`SMS_*_SENDER_LINES`), the admission order, AIMD rate, transport, account and line breaker values with their worked examples, the operator pause, the provider Redis keys, or the provider contract test suite.
   - Read `33-outbound-messaging-provider-contract.md`; pair with `/alaa-reliability-sla` for the doctrine, `/alaa-sms-provider-magfa` or `/alaa-bale-provider` for vendor wire facts, and `29-redis-key-registry.md` for the key rows.
+- `Mode A+++ - Audit ledger contract`
+  - Use when a service records an admin, operator or system action or a read of sensitive per-person data, exposes or consumes `GET /internal/audit/v1/events`, or when the audit collector, the audit read API, the audit record fields or the audit question catalog change.
+  - Read `34-audit-ledger-contract.md`; pair with `/alaa-observability-soc` for which events must exist and their retention, `/alaa-security-review` for the audit-write boundary verdict, and `/alaa-keyset-pagination` for the feed cursor design.
 - `Mode A+++ - Failure, load, and deprecation contract`
   - Use when the task is about an outbound timeout, a retry budget, backoff and jitter, an idempotency key on an internal call, what a backend does when `auth` / OpenFGA / the notification broker is unreachable, an outbox message the broker returns as unroutable, a bounded database connection pool, a pool acquire timeout, the shed-versus-queue decision at ingress, a rate limit or the client IP, a request deadline, or deprecating and removing any contract surface this skill defines.
   - Read `22-failure-load-and-deprecation-contract.md`; pair with `/alaa-reliability-sla` for the doctrine behind the values and `/alaa-data-layer` for pool mechanics inside a driver.
@@ -78,6 +81,8 @@ Read a file below when the task needs an item its entry names, or when its entry
   - The gateway-originated request deadline and its env-controlled default, outbound timeout defaults, the retry budget with backoff and jitter, idempotency of a retried call, behaviour when a dependency is unreachable or the broker returns an outbox message as unroutable, bounded connection pools, the shed-versus-queue rule at ingress, and the procedure for deprecating a contract surface.
 - `33-outbound-messaging-provider-contract.md`
   - A service's direct calls to an external messaging provider: the adapter port, outcomes, error classes and transport signals, sender lines, admission order, AIMD and breaker values with worked examples, the operator pause, provider Redis keys, and the provider contract suite.
+- `34-audit-ledger-contract.md`
+  - What enters the audit ledger and what stays in telemetry, the same-transaction append-only source table, the internal pull feed, the record fields, the read API scope, and the question catalog every field must answer.
 - `31-cross-service-identifier-stability.md`
   - When an identifier is published beyond its owner: never renumbered, reused, or hard-deleted; archive-only retirement; importers match on the stable id; re-parenting or merging is a consumer contract change; the registry of published ids with consumer evidence.
 - `23-queue-and-exchange-registry.md`
