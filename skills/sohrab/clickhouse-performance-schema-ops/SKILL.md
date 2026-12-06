@@ -10,9 +10,13 @@ may read, and what a service does while the analytical store is slow or gone.
 
 ## Version floor
 
-Write SQL, settings and defaults for the floor release recorded in `references/90-source-map.md`
-under "Release evidence". The owner supports no server below it. Add no compatibility branch for an
-older server. Report a server or an image pin below the floor to its owning repository as a defect.
+The floor release is recorded in `references/90-source-map.md` under "Release evidence". It is the
+release of the fleet's own ClickHouse infrastructure. An employer's server can run a later stable
+release. Write SQL, settings, defaults, service code and schema that work at the floor and on a
+later release. Rely on no behaviour that only the floor shows; "Releases past the floor" in that
+file records the known differences. The owner supports no server below the floor. Add no
+compatibility branch for an older server. Report a server or an image pin below the floor to its
+owning repository as a defect.
 
 ## Two audiences, opposite authority
 

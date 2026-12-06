@@ -99,6 +99,18 @@ table can disagree with no error. After every schema change, compare the name, t
 every column in `system.columns` with the DDL file, on every replica. Paste the difference, or the
 empty difference.
 
+In every comparison of a `system.columns` type with a declared type, first remove the aggregate
+state version that the server adds. A release past the floor can report
+`AggregateFunction(1, uniq, String)` for a column declared as `AggregateFunction(uniq, String)`
+(`90-source-map.md`, 26.10 row), so raw equality rejects a correct table. The version is an unsigned
+integer first argument, before the function name, of `AggregateFunction` or
+`SimpleAggregateFunction`, at any nesting depth. Remove it only when the DDL of that column writes
+no version; compare a version that the DDL writes. Change nothing else: a different function name,
+parameter or argument type is drift and must fail. Test the comparator on a server created at the
+floor, on one created on 26.10 or later, and on one created at the floor and upgraded in place past
+it. On each, the declared DDL must pass, and a changed function name and a changed argument type
+must each fail.
+
 A repository that owns ClickHouse DDL runs that comparison in CI. Copy the shape of `wa`'s schema
 job in `<repo>/.gitlab-ci.yml`. Each assertion exists because the weaker version passed something
 wrong:
