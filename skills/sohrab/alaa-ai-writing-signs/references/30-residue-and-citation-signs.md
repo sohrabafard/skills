@@ -3,14 +3,15 @@
 Source: English Wikipedia, `Wikipedia:Signs of AI writing`, sections *Communication intended
 for the user*, *Markup irregularities* and *Citations*, fetched 2026-12-07.
 
-The column **Standalone** answers `SKILL.md` *Procedure* step 4. `yes` means one hit is a
-finding. The source calls the chatbot data-structure leak and the wrapped code block
+The column **Always a defect** is `yes` when one instance in a delivered text is a defect in
+every context. The source calls the chatbot data-structure leak and the wrapped code block
 unambiguous. The other `yes` rows are this skill's classification: each one is text that was
 written for the chatbot user and not for the reader, or a reference that cannot be correct.
+A `no` row is a defect only under the condition that its repair names.
 
 ## Text written for the chatbot user
 
-| Sign | Phrases or forms to check | Standalone | Repair |
+| Sign | Phrases or forms to check | Always a defect | Repair |
 |---|---|---|---|
 | Collaborative communication, in the text or in a hidden comment | a Wikipedia-style article, I hope this helps, Of course!, Certainly!, You're absolutely right!, Would you like ..., is there anything else, let me know, more detailed breakdown, here is a ..., check / verify / confirm ... before publishing | yes | Delete |
 | Advice about how to publish the text | A checklist of what the author "should ideally have" before submission | yes | Delete |
@@ -23,7 +24,7 @@ written for the chatbot user and not for the reader, or a reference that cannot 
 
 ## Disclaimers about sources
 
-| Sign | Period in the source | Phrases to check | Standalone | Repair |
+| Sign | Period in the source | Phrases to check | Always a defect | Repair |
 |---|---|---|---|---|
 | Didactic disclaimer | 2023 to 2024 | it is important to note, advice to the reader about safety or about differences between jurisdictions | no | Delete, unless the document's purpose is that advice |
 | Statement that information is not available | 2024 to 2025 | while specific details are limited, while specific details are scarce, not widely available, not widely documented, not widely disclosed, in the provided sources, in the available sources, in the search results, based on available information, and a guess about what the missing fact "likely" is | no | Find the fact, or delete the sentence and the guess |
@@ -34,7 +35,7 @@ written for the chatbot user and not for the reader, or a reference that cannot 
 Check these rows when the target format is not Markdown, or when the text was pasted from a
 chat window.
 
-| Sign | Standalone | Repair |
+| Sign | Always a defect | Repair |
 |---|---|---|
 | Markdown in a non-Markdown target: asterisks for bold, number signs for headings, `---` dividers, `[text](url)` links | no | Convert to the target format |
 | The whole text wrapped in a triple-backtick block, often labelled with the target format | yes | Remove the wrapper |
@@ -43,9 +44,9 @@ chat window.
 
 ## Citations
 
-Verify each row by the action in the repair column. Never guess a replacement target.
+Before you deliver a citation, check it against each row. Never guess a replacement target.
 
-| Sign | Standalone | Repair |
+| Sign | Always a defect | Repair |
 |---|---|---|
 | Several broken external links in a new text, with no copy in a web archive | no | Open each link. Mark each dead one `unverified`. The source lists innocent causes: paywalled links, links damaged by a script, links cut at the start or end |
 | DOI that does not resolve, or ISBN with an invalid checksum | yes | Mark `unverified` and find the real identifier in a catalog |

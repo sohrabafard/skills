@@ -1,10 +1,10 @@
 # Content signs
 
 Source: English Wikipedia, `Wikipedia:Signs of AI writing`, section *Content*, fetched
-2026-12-07. Each row is a cluster sign: `SKILL.md` *Procedure* step 4 decides when it is a
-finding. The phrase lists are literal. Do not extend them to synonyms.
+2026-12-07. Write none of the patterns below. The phrase lists are literal: check a draft
+for these phrases, and do not extend them to synonyms.
 
-| Sign | What it looks like | Phrases to check | Repair |
+| Sign | What it looks like | Phrases to check | Write instead |
 |---|---|---|---|
 | Undue emphasis on significance, legacy and broader trends | An arbitrary detail is said to represent or contribute to a larger topic | stands as, serves as, is a testament, is a reminder, a crucial / pivotal / vital / significant / key role or moment, underscores or highlights its importance, reflects broader, symbolizing its ongoing / enduring / lasting, contributing to the, setting the stage for, marking the, shaping the, represents or marks a shift, key turning point, evolving landscape, focal point, indelible mark, deeply rooted, forms part of the wider, the distinction matters because | State what happened and its measured effect. Delete the claim when no effect is documented |
 | Claimed influence on discussions | The subject is placed inside broader "debates" or "public discussions" | has shaped conversations, has shaped discussions, has shaped debate about | Name the discussion, the participants and the source, or delete |

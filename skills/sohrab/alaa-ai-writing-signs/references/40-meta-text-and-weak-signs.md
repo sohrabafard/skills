@@ -7,7 +7,7 @@ indicators*, fetched 2026-12-07.
 The source describes Wikipedia edit summaries, talk-page comments, draft submissions and
 user pages. This skill applies the same signs to a commit message, a pull-request or change
 description, a review comment and a profile text. That mapping is this skill's decision, not
-a statement in the source. Every row is a cluster sign.
+a statement in the source. Write none of the patterns below.
 
 ## Text that describes a change
 
@@ -35,26 +35,27 @@ a statement in the source. Every row is a cluster sign.
 
 ## Other meta signs
 
-| Sign | Note |
+| Sign | What to do |
 |---|---|
-| Sudden shift in one author's writing style | The source treats it as a sign mainly when the author's other writing predates November 2022. A style that stayed the same across that date points the other way |
-| Canned profile page | Headings such as "Welcome To My User Page!", "About Me", "My Interests", "Let's Connect!", with emoji, bold text and bold-header lists |
-| A review or status marker placed by the author in advance | The source example is a draft that arrives already marked as declined, with no reviewer reason |
-| Many small unrelated rewrites in quick succession | The source ties this to permission gaming: benign-looking volume that raises an account's access level |
-| Differences between models | The source reports that ChatGPT and Grok emphasize broader context more and write longer than Gemini and Claude. Do not expect one sign set from every model |
-| Bias in content | The source notes bias from training data, with errors in less widely used languages |
+| Sudden shift in one author's writing style | When you write in a person's name, read that person's earlier text and match its vocabulary, formatting habits and level of formality. The source treats a shift away from text that predates November 2022 as a sign |
+| Canned profile page | Write none of these: headings such as "Welcome To My User Page!", "About Me", "My Interests", "Let's Connect!", with emoji, bold text and bold-header lists |
+| A review or status marker placed by the author in advance | Never set a marker that a reviewer owns. The source example is a draft that arrives already marked as declined, with no reviewer reason |
+| Many small unrelated rewrites in quick succession | Make one change for one stated reason. The source ties this to permission gaming: benign-looking volume that raises an account's access level |
+| Differences between models | Check your draft against the whole catalog, whatever model you are. The source reports that ChatGPT and Grok emphasize broader context more and write longer than Gemini and Claude |
+| Bias in content | Verify claims about a less widely documented place, person or language against a source. The source notes bias from training data, with errors in less widely used languages |
 
-## Indicators that prove nothing
+## Tricks that do nothing
 
-Never report a row below as a finding. The source lists each as ineffective.
+Never change a text in the direction of a row below to make it "look human". The source
+lists each indicator as ineffective, so the change removes no sign and can damage the text.
 
-| Indicator | Why the source rejects it |
+| Indicator | Why the source rejects it | Consequence for your text |
 |---|---|
-| Perfect grammar | Many authors are skilled or professional writers |
-| A mix of casual and formal register, or "clinical" with "emotional" language | It fits a technical person writing casually, a young author, or several authors of one page |
-| "Bland" or "robotic" prose | LLM output has specific traits. It is positive and verbose by default, not bland |
-| "Fancy", academic or formal prose | The overuse concerns specific words, not formality |
-| Transition words alone | Only a few are overused, and style guides accept them |
-| Content with no sources | Unsourced human text predates LLMs, and current chatbots add citations |
-| Strange markup with no pattern, such as misplaced HTML tags | It points to a browser extension or a translation tool |
-| Correct markup | A visual editor or a preview produces it |
+| Perfect grammar | Many authors are skilled or professional writers | Write correct grammar. Add no deliberate error |
+| A mix of casual and formal register, or "clinical" with "emotional" language | It fits a technical person writing casually, a young author, or several authors of one page | Keep one register that fits the document |
+| "Bland" or "robotic" prose | LLM output has specific traits. It is positive and verbose by default, not bland | Add no decoration to plain text |
+| "Fancy", academic or formal prose | The overuse concerns specific words, not formality | Keep the formality that the document needs |
+| Transition words alone | Only a few are overused, and style guides accept them | Use a transition where the logic needs it |
+| Content with no sources | Unsourced human text predates LLMs, and current chatbots add citations | Removal of citations hides nothing. Cite what you opened |
+| Strange markup with no pattern, such as misplaced HTML tags | It points to a browser extension or a translation tool | Write correct markup |
+| Correct markup | A visual editor or a preview produces it | Write correct markup |

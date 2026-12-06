@@ -1,8 +1,10 @@
 # Language and style signs
 
 Source: English Wikipedia, `Wikipedia:Signs of AI writing`, sections *Language and grammar*,
-*Style*, *Signs of human writing* and *Historical indicators*, fetched 2026-12-07. Every row
-is a cluster sign: `SKILL.md` *Procedure* step 4 decides when it is a finding.
+*Style*, *Signs of human writing* and *Historical indicators*, fetched 2026-12-07. Write none
+of the patterns below. One listed word in a text is not a defect: the source states that one
+or two can be coincidence. Repair a word when it carries an empty claim, or when listed words
+gather in one passage.
 
 ## Vocabulary by model era
 
@@ -23,7 +25,7 @@ literal underline mark is not a hit.
 
 ## Constructions
 
-| Sign | What it looks like | Repair |
+| Sign | What it looks like | Write instead |
 |---|---|---|
 | Avoidance of "is" and "are" | serves as, stands as, marks, functions as, operates as, represents, boasts, features, maintains, offers, refers to, where "is" or "has" states the same thing | Write "is" or "has" |
 | Negative parallelism, additive | not only ... but ..., it is not just ..., it's ... | State the second item as a plain claim. Keep the contrast only when a source documents the misconception |
@@ -34,7 +36,7 @@ literal underline mark is not a hit.
 
 ## Format
 
-| Sign | Repair |
+| Sign | Write instead |
 |---|---|
 | Title case in section headings | Use sentence case, unless the document's own style requires title case |
 | Bold text spread through prose | Keep bold only where the document's style defines it |
@@ -45,8 +47,8 @@ literal underline mark is not a hit.
 
 ## Historical signs
 
-The source records these as frequent in older output and less frequent now. They stay signs
-for a text from the stated period or from an older model.
+The source records these as frequent in older output and less frequent now. Readers still
+recognize them, so write none of them.
 
 | Sign | Period in the source | Phrases to check |
 |---|---|---|
@@ -57,7 +59,8 @@ for a text from the stated period or from an older model.
 
 ## Constructions that the source finds more often in human text
 
-Use these as repair targets. Their presence is not proof of a human author.
+Write these forms where they state the fact. The source lists them as forms that LLM output
+avoids.
 
 - Simple "is" and "has" phrases: "there is a", "it has a".
 - The plain word: wrote (not authored), moved (not relocated), used (not utilized), tried (not attempted), died (not passed away).
