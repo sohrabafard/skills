@@ -39,15 +39,25 @@ The client is never an audit source. It sends only `X-Request-Id`, which the own
 - A central collector pulls every feed. No broker carries audit records, because the source table already survives
   a collector outage and the cursor gives replay.
 - The collector stores each record once, keyed by `event_id`. A repeated record is a no-op.
-- The collector builds the hash chain per project and seals it once a day.
 
-Open design items. Decide each in this file before the first feed ships:
-- **Feed completeness.** A row with a smaller `event_id` can commit after a larger one was served, and the cursor
-  then skips it. Recommended: the feed serves only rows older than a short settle window, and the collector
-  reconciles per-interval row counts against the source. "No record found" is evidence only for an interval whose
-  reconciliation passed.
-- **Seal location.** Where the daily seal is kept so that neither the platform team nor the customer can change it
-  alone.
+### Feed completeness
+
+Owner decision of 2026-12-07. Reason: a row with a smaller `event_id` can commit after a larger one was served, and
+a plain cursor then skips it with no error.
+- The feed serves only rows whose `occurred_at` is older than a settle window. Each service sets the window longer
+  than its longest allowed transaction.
+- Every hour, the collector compares its row count for each closed hour with the source count for that hour. On a
+  mismatch, it reads that hour again; the `event_id` key removes duplicates.
+- "No record found" is evidence only for an hour whose reconciliation passed.
+- Rejected: a commit-time sequence (it serializes every audited write of the service) and CDC from the WAL (a stopped
+  consumer's replication slot fills the Postgres disk).
+
+### Integrity seal: Milestone 2
+
+Owner decision of 2026-12-07: Milestone 1 builds no hash chain and no seal. In Milestone 2, the collector builds a
+hash chain per project and seals it once a day. Each daily seal is stored in write-once storage on the platform
+side, and a copy is delivered to the customer, so that changing a record needs both sides. A third-party timestamp
+service is rejected, because the constitution allows first-party services only.
 
 ## Record shape
 
@@ -118,4 +128,4 @@ added without a question is removed.
 | 15 | Which admin viewed a student's report, a reader list or another person's effective access? | sensitive-read events |
 | 16 | Which service version or authorization model became active before an incident? | deploy and model-pin activation events |
 | 17 | Was it a person or a process? | `actor_type`, `actor_service`, `initiated_by` |
-| 18 | Did every record for the interval reach the ledger, and who read, exported or changed the ledger? | completeness reconciliation, hash chain, ledger read events |
+| 18 | Did every record for the interval reach the ledger, and who read, exported or changed the ledger? | hourly reconciliation, ledger read events; tamper evidence from the seal in Milestone 2 |
