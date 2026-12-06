@@ -1,0 +1,7 @@
+interface:
+  display_name: "Alaa AI Writing Signs"
+  short_description: "Find and repair signs of AI writing in English and Persian prose"
+  default_prompt: "Use $alaa-ai-writing-signs to review or revise prose for the signs of AI writing. Load the references that the router names for this text, classify each hit as standalone or cluster, repair each finding with the specific fact it hides or delete the sentence, and give no authorship verdict."
+
+policy:
+  allow_implicit_invocation: true

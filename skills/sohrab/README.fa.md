@@ -89,6 +89,7 @@
 | `repository-tooling-capability-check` | بررسی CodeGraph، محدوده hook/approval در Codex و اتصال Hindsight با شواهد زنده همین session | وقتی باید قابلیت ابزارهای worktree را بررسی کنید |
 | `alaa-keyset-pagination` | طراحی pagination مبتنی بر cursor: ترتیب قطعی با tie-breaker، ایندکس متناظر، امضا و اعتبارسنجی cursor، و استثنای offset برای جدول‌های ادمین | هر route لیستی که کلاینت صفحه‌به‌صفحه می‌خواند |
 | `alaa-input-normalization` | تبدیل ارقام فارسی و عربی و هر رقم غیر-ASCII به ASCII در هر دو مرز ورودی، یعنی مرورگر در لحظه submit و middleware هر سرویس backend، با یک قرارداد و چهار پیاده‌سازی و یک harness انطباق | نوشتن یا بازبینی مسیر submit فرم، validator، middleware تازه، یا فیلد OTP و موبایل و کد ملی؛ و وقتی مقداری که با ارقام فارسی تایپ شده در validation یا unique index یا idempotency شکست می‌خورد |
+| `alaa-ai-writing-signs` | فهرست نشانه‌های نوشتار هوش مصنوعی از صفحه پروژه ویکی‌پدیای انگلیسی، و روال اصلاح هر نشانه در متن انگلیسی یا فارسی با همان واقعیت مشخصی که پنهان کرده است؛ درباره نویسنده متن حکم نمی‌دهد | نوشتن، بازبینی یا ویرایش README، سند، گزارش، متن pull request، پیام commit یا نظر که نباید ماشینی خوانده شود؛ و بررسی متن چسبانده‌شده برای باقی‌مانده چت‌بات، Markdown، placeholder یا ارجاع ساختگی |
 
 ## ۲. هدایت چند-agent
 

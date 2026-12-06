@@ -1,0 +1,18 @@
+# Content signs
+
+Source: English Wikipedia, `Wikipedia:Signs of AI writing`, section *Content*, fetched
+2026-12-07. Each row is a cluster sign: `SKILL.md` *Procedure* step 4 decides when it is a
+finding. The phrase lists are literal. Do not extend them to synonyms.
+
+| Sign | What it looks like | Phrases to check | Repair |
+|---|---|---|---|
+| Undue emphasis on significance, legacy and broader trends | An arbitrary detail is said to represent or contribute to a larger topic | stands as, serves as, is a testament, is a reminder, a crucial / pivotal / vital / significant / key role or moment, underscores or highlights its importance, reflects broader, symbolizing its ongoing / enduring / lasting, contributing to the, setting the stage for, marking the, shaping the, represents or marks a shift, key turning point, evolving landscape, focal point, indelible mark, deeply rooted, forms part of the wider, the distinction matters because | State what happened and its measured effect. Delete the claim when no effect is documented |
+| Claimed influence on discussions | The subject is placed inside broader "debates" or "public discussions" | has shaped conversations, has shaped discussions, has shaped debate about | Name the discussion, the participants and the source, or delete |
+| Undue emphasis on notability and media coverage | The text lists who covered the subject and what kind of outlet each is, and does not say what the coverage reported | independent coverage, local / regional / national media outlets, music / business / tech outlets, trade publications, cited in, featured in, profiled in | Report what the source says. Attribute it once |
+| Undue emphasis on identification by sources | A plain fact is framed as something that a record states | databases / records / listings / filings identify the subject as, was identified by a source as, is listed in, professional profile lists | State the fact directly and cite it |
+| Undue emphasis on online presence | A person or organization is said to be present online | maintains an active digital presence, maintains a strong digital presence, social media presence | Delete, unless the presence is the documented subject |
+| Superficial analysis | A present-participle phrase at the end of a sentence comments on significance, recognition or impact | highlighting, underscoring, emphasizing, ensuring, reflecting, symbolizing, contributing to, cultivating, fostering, encompassing, enhancing, valuable insights, align with, resonate with | Delete the trailing phrase. Keep the fact before it |
+| Vague connection | Two subjects are "connected" where a direct relation exists | in connection with, connected with, connected to, in association with, associated with | State the relation: role, date, action |
+| Vague attribution and overgeneralized opinion | An unnamed group holds an opinion, or few sources are presented as many | industry reports, observers have cited, experts argue, some critics argue, several sources (with few sources cited), such as (before a complete list) | Name the source, or delete the opinion |
+| Outline-like conclusion about challenges and prospects | A section opens with "despite" and positive words, lists challenges, then ends with a positive outlook or speculation | despite its ... faces several challenges, despite these challenges, Challenges and Legacy, Future Outlook | Keep each documented problem as a fact with its source. Delete the outlook |
+| "X and Y" recognition headings | A heading such as "Awards and recognition" or "Recognition" | Awards and recognition | List the awards under a plain heading, or merge them into the text |
