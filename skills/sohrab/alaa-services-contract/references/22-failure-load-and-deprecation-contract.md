@@ -367,6 +367,21 @@ Never use them on a pooled connection; run a task that needs one on a direct con
 - a temporary table with `PRESERVE ROWS` or `DELETE ROWS`; only `ON COMMIT DROP` works
 - the `LOAD` statement
 
+One exception to the `SET` rule (owner decision, 2026-12-08, relayed by the content session): a Laravel or
+PHP service may keep `'schema' => 'public'` on its `pgsql` connection. With that key, Laravel's
+`PostgresConnector::configureSearchPath` runs `set search_path to "public"` at connect. All three
+conditions hold:
+
+1. The value is exactly `public`.
+2. No schema is ever named after the service's database role. Reason: a PgBouncer pool is per
+   user/database pair, so the leaked `SET` reaches only that service's own server connections, and there it
+   equals the effective default.
+3. The statement stays. Reason: in transaction mode PgBouncer assigns a server connection on the first
+   statement, and this statement puts that wait inside the window that `DatabaseConnectionAcquireGuard`
+   measures. Without it the guard bounds only connect and login.
+
+Every other `SET` on a pooled connection stays forbidden.
+
 Protocol-level prepared statements work only when the pooler's `max_prepared_statements` is above `0`.
 `/alaa-data-layer` `references/30-concurrency-projections-and-pooling.md` owns the query-side mechanics
 and the kit linter.
