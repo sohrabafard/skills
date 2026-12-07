@@ -286,26 +286,95 @@ under that condition, with invalidation covering every write that affects the su
 
 ### Bounded connection pool
 
-Every service bounds its database pool explicitly. An unbounded or default-unbounded pool is a contract
-violation, because the shared Ala Postgres in `15-deployment-and-runtime-contract.md` is a shared
-resource and one service's burst becomes every service's outage.
+Every service bounds the PostgreSQL server connections it can open. An unbounded or default-unbounded
+bound is a contract violation, because the shared Ala Postgres in `15-deployment-and-runtime-contract.md`
+is a shared resource and one service's burst becomes every service's outage. The path to PostgreSQL
+decides where the bound sits: read the rule for a direct connection or the rule for PgBouncer, never both.
 
-- Ala defaults per application container: `10` maximum connections for a Laravel or PHP-FPM/Octane app
-  container, and `25` maximum connections for a Go service.
-- The pool is env-controlled per consumer and set at deploy with no rebuild. For a Go service on the
-  `alaa-go-chi` kit the keys are `PG_MAX_CONNS` and `PG_ACQUIRE_TIMEOUT`; the defaults here are deliberately
-  generous so deploy can lower them to fit the target database.
-- Go services also set `ConnMaxLifetime` to `30m` and `ConnMaxIdleTime` to `5m` so a rolling infra change
+PgBouncer facts in this section come from <https://www.pgbouncer.org/config.html> and
+<https://www.pgbouncer.org/features.html>, read 2026-12-07. Re-read both before you change a value here.
+
+#### Fleet ceiling
+
+- The server connections of every VM, replica and pooler, summed, stay at or below `80%` of the target
+  PostgreSQL `max_connections`. The rest is headroom for administration, migrations and diagnosis.
+- Source: owner decision D-RT-12, 2026-10-10, which replaced the earlier `60%` cap
+  (`deploy: docs/rfc/0011-mesh-145d79be-consolidated-delivery.md`). The deploy capacity checker enforces
+  it (`deploy: scripts/lib/postgres_budget.py`, `deploy: scripts/lib/central_fleet_capacity.py`, read
+  2026-12-07).
+- Count as that checker counts. A pooler adds its instance count times the sum of its per-database server
+  maxima. A direct consumer adds its instance count times its per-container maximum. A client behind a
+  pooler adds nothing. A reserve adds its connections once. An instance count includes rollout overlap.
+- Worker, queue-consumer and Job containers count against the same ceiling.
+
+#### Direct connection to PostgreSQL
+
+- Each application container has an explicit maximum. Defaults: `100` connections for a Laravel or PHP
+  container, and `25` for a Go service.
+- The maximum is env-controlled per consumer and set at deploy with no rebuild. The defaults are
+  deliberately generous so that deploy can lower them to fit the target database.
+- A PHP or Octane container has no in-process pool: each worker holds one PDO connection per connection
+  name. Its connection count is the worker count times the connection names in use, so bound the worker
+  count to keep that product at or below the maximum.
+- A Go service bounds its connections in process with `pgxpool`. On the `alaa-go-chi` kit the keys are
+  `PG_MAX_CONNS` and `PG_ACQUIRE_TIMEOUT`.
+- `replicas * per-container maximum`, summed over every VM or host that runs the service, enters the fleet
+  ceiling. When a scale-up would breach the ceiling, lower the per-container maximum in the same change
+  instead of raising replicas alone.
+- Worker and queue-consumer containers get their own explicit maximum. A consumer that inherits the HTTP
+  default silently doubles the fleet's connection footprint.
+
+#### Through PgBouncer in transaction mode
+
+- The PostgreSQL bound belongs to the pooler, not to the application. One pooler instance opens at most
+  `max_db_connections` server connections per database. Where that is `0` (unlimited), it opens at most
+  `default_pool_size`, or the per-database `pool_size`, per user/database pair. That maximum times the
+  pooler instances enters the fleet ceiling.
+- A Laravel or PHP container behind the pooler needs no per-container connection ceiling, and its worker
+  count may grow with no change to the PostgreSQL budget. Its client connections are limited only by the
+  pooler's `max_client_conn` and by file descriptors. Keep the client connections of all containers at
+  or below `max_client_conn` of the pooler instances they reach, and raise the pooler's file descriptor
+  limit when you raise `max_client_conn`.
+- A Go service still bounds its connections in process, because `pgxpool` holds client connections
+  whatever the pooler does. Never apply the PHP rule to a Go service. The correct `PG_MAX_CONNS` behind
+  PgBouncer is `NEEDS_CONFIRMATION` by the owner: the sources read here do not settle it. Until the owner
+  decides, keep `PG_MAX_CONNS` explicit; the direct default of `25` stays in force.
+
+#### Pool wait
+
+- The pooler's `query_wait_timeout` defaults to `20` seconds. The operator sets it at deploy with no image
+  build. Never leave the upstream default of `120` seconds, and never set `0`, which queues a client
+  without limit. When the wait expires, PgBouncer disconnects the client.
+- An application's connection-acquire budget is at least the pooler wait, and it is capped by the remaining
+  request deadline. A shorter budget fails a request that the pooler would still have served.
+- Default acquire budget: `20000 ms` through PgBouncer. On a direct connection the in-process pool keeps
+  the `10000 ms` default.
+- On timeout the request fails with `503`, code `DEPENDENCY_UNAVAILABLE`, and event
+  `dependency.unavailable`. An unbounded acquire wait converts a slow database into an exhausted worker
+  pool.
+
+#### PostgreSQL features under transaction pooling
+
+Under transaction pooling a server connection returns to the pool when the transaction ends, so the next
+transaction can run on another connection. The features page marks these as never working in that mode.
+Never use them on a pooled connection; run a task that needs one on a direct connection.
+
+- `SET` and `RESET`
+- `LISTEN` (`NOTIFY` works)
+- session-level advisory locks (a transaction-level advisory lock ends at commit and is not in that list)
+- a `WITH HOLD` cursor
+- SQL-level `PREPARE` and `DEALLOCATE`
+- a temporary table with `PRESERVE ROWS` or `DELETE ROWS`; only `ON COMMIT DROP` works
+- the `LOAD` statement
+
+Protocol-level prepared statements work only when the pooler's `max_prepared_statements` is above `0`.
+`/alaa-data-layer` `references/30-concurrency-projections-and-pooling.md` owns the query-side mechanics
+and the kit linter.
+
+#### Lifetime and observables
+
+- Go services set `ConnMaxLifetime` to `30m` and `ConnMaxIdleTime` to `5m` so a rolling infra change
   drains old connections instead of holding them.
-- Across a whole service, `replicas * max_connections_per_container`, summed over every VM or host that runs
-  it, must stay at or below `60%` of the target Postgres `max_connections`. When a scale-up would breach that ceiling, lower the per-container
-  maximum in the same change instead of raising replicas alone.
-- By default a request waits at most `10000 ms` (10 seconds) to acquire a pooled connection, capped by its remaining
-  request deadline. On timeout it fails with `503`, code
-  `DEPENDENCY_UNAVAILABLE`, and event `dependency.unavailable`. An unbounded acquire wait converts a slow
-  database into an exhausted worker pool.
-- Worker and queue-consumer containers count against the same ceiling and get their own explicit pool
-  maximum. A consumer that inherits the HTTP default silently doubles the fleet's connection footprint.
 - `alaa_db_pool_in_use` and `alaa_db_pool_idle` are already registered in `24-metric-registry.md`. A
   service that bounds its pool without exporting them has no way to prove the bound is right.
 

@@ -101,8 +101,9 @@ all set `PgBouncer: true` (`pgkit/tier.go:26-29,34-35`). The scaffolded `pgbounc
 transaction` (`scaffold/templates.go:4530,4538`). Write every query as though each transaction lands on a
 different server connection, because under transaction pooling it can.
 
-- Do not depend on session state across transactions: no temp table spanning transactions, no `LISTEN`/`NOTIFY`
-  for application logic, no session-scoped advisory lock, no reliance on a per-session `SET` value.
+- Do not depend on session state across transactions. `alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md`, *PostgreSQL features under transaction pooling*, owns
+  the list of features that never work in this mode. Read it before you write SQL for the runtime lane.
 - **Do not write `SET` or `SET LOCAL` into SQL on the runtime lane.** `linttools/pooledlane/pooledlane.go:16`
   forbids `LISTEN`, `NOTIFY`, `pg_advisory_lock`, `pg_advisory_unlock`, and any `SET <identifier>` on
   `pgkit.RuntimePool`, and its regex matches `SET LOCAL` as well — `pgkit/testdb/fence_test.go:39` uses

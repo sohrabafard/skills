@@ -89,8 +89,10 @@ When applying this skill to a service, finish by checking:
 - an unreachable `auth` never causes a local user projection to answer an authorization or entitlement question
 - an unreachable authorization runtime never causes a backend to allow the request or to check OpenFGA itself
 - an unreachable notification broker leaves the command in a durable outbox, never dropped and never sent over business HTTP
-- the database pool has an explicit maximum, an explicit acquire timeout, and worker containers have their own maximum
-- `replicas * max_connections_per_container` stays at or below 60% of the target Postgres `max_connections`
+- on a direct PostgreSQL connection, each container has an explicit maximum, and worker containers have their own
+- through PgBouncer in transaction mode, the pooler carries the bound, a Go service keeps its explicit in-process maximum, and no pooled connection uses a feature that transaction pooling breaks
+- every acquire wait is bounded: at least the pooler's `query_wait_timeout`, capped by the remaining request deadline
+- the server connections of every VM, replica and pooler, summed, stay at or below 80% of the target PostgreSQL `max_connections`
 - ingress sheds a product request with `503` and `Retry-After: 1` at the in-flight maximum instead of queueing it
 - `/api/health` and `/api/ready` are never shed
 - `alaa_http_requests_in_flight`, `alaa_db_pool_in_use`, and `alaa_queue_backlog` are exported wherever the corresponding bound is set
@@ -214,6 +216,7 @@ Flag a problem when you see any of these:
 - a retry uses a fixed delay, retries a `4xx` other than `429`, or nests inside a client library's own retry
 - a backend allows a request, or performs its own OpenFGA check, because the authorization runtime was unreachable
 - a connection pool is unbounded, has an unbounded acquire wait, or a worker container inherits the HTTP pool default
+- a pooler runs with `query_wait_timeout` at `0` or at the upstream default, or a Go service drops its in-process maximum because PgBouncer is in the path
 - a product request waits in an application-level queue instead of being shed at the in-flight maximum
 - `/api/health` or `/api/ready` is subject to shedding or rate limiting
 - an error body uses a framework default shape such as `{"message": ..., "errors": {...}}`, omits `meta`, or
