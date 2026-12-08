@@ -293,8 +293,9 @@ gates. All four conditions hold:
    with a compare-and-set-max script. A miss reads PostgreSQL and seeds the mirror with the same script.
    Reason: the mirror never moves backwards, so a late seed cannot make an old entry current again.
 3. The publish is best-effort: no durable record and no retry. A failed publish never fails the mutation.
-4. Bound: after a failed publish, hits stay stale for at most `EFFECTIVE_ACCESS_CACHE_TTL` (default `60 s`),
-   counted from the start of the snapshot read that filled the entry.
+4. Bound: after a failed or absent publish, hits stay stale for at most `EFFECTIVE_ACCESS_CACHE_TTL`
+   (default `60 s`), counted from the start of the snapshot read that filled the entry. An absent publish
+   includes a process without Redis and the bootstrap seed, which publishes no version.
 
 Every other read model keeps the durable, retried invalidation above.
 
@@ -448,8 +449,8 @@ user-facing request waiting for capacity, and never discards work that has to su
   The wait lasts up to `ENTITLEMENT_API_HEAVY_ADMISSION_WAIT` (default `5 s`), capped by the request
   deadline. Then the request gets `429` `HEAVY_QUERY_RATE_LIMITED` with `Retry-After: 1`
   (`entitlement-api: internal/httpserver/effective_access.go`, `heavyQueryRetryAfterSeconds`). The in-flight
-  cap still sheds at once with `503`. The process-wide explain buckets and the gRPC explain still refuse at
-  once with `429`.
+  cap still sheds at once with `503`. The process-wide explain buckets still refuse at once with `429`. The
+  gRPC explain still refuses at once.
 - `/api/health` and `/api/ready` are never shed. Shedding readiness makes an overloaded service look
   dead to the orchestrator and turns load into a restart loop.
 - Work that must survive gains persisted durable ownership before an application acceptance receipt is
