@@ -269,8 +269,7 @@ across the three services:
 
 An educational display or diagnostic read model may show data up to 60 seconds after a
 source change, including a grant revocation or expiry, when its owner has classified every
-consumer and documented that freshness budget. Keep the gateway authorization rules above
-and the PostgreSQL project-version check for Entitlement API `effective-access`.
+consumer and documented that freshness budget. Keep the gateway authorization rules above.
 
 For an approved read model, keep a positive, runtime-configurable TTL. Record invalidation
 durably in the source transaction, and deliver it to Redis after commit with retry. Scope it
@@ -281,6 +280,23 @@ Redis recovery, and concurrent fills. Include scheduled expiry when it changes t
 Retention can exceed the freshness budget when the read path verifies a generation updated
 in the source transaction. Content course summaries may retain entries for up to one hour
 under that condition, with invalidation covering every write that affects the summary.
+
+One exception to the invalidation rule (owner decision, 2026-12-08,
+`entitlement-api: docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`; contract
+`entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`): Entitlement API `effective-access`
+page-cache and first-page-cache entries. A hit makes no PostgreSQL query and is served before the admission
+gates. All four conditions hold:
+
+1. A hit requires the entry's project version to equal the per-project grant version mirrored in Redis
+   (`29-redis-key-registry.md`). A Redis error, a missing mirror or a version mismatch is a miss, never a hit.
+2. After each successful grant-mutation commit, the API raises the mirror to the committed PostgreSQL version
+   with a compare-and-set-max script. A miss reads PostgreSQL and seeds the mirror with the same script.
+   Reason: the mirror never moves backwards, so a late seed cannot make an old entry current again.
+3. The publish is best-effort: no durable record and no retry. A failed publish never fails the mutation.
+4. Bound: after a failed publish, hits stay stale for at most `EFFECTIVE_ACCESS_CACHE_TTL` (default `60 s`),
+   counted from the start of the snapshot read that filled the entry.
+
+Every other read model keeps the durable, retried invalidation above.
 
 ## Concurrency and load
 
@@ -424,6 +440,16 @@ user-facing request waiting for capacity, and never discards work that has to su
 - When in-flight requests are at the maximum, a further product request is shed immediately with `503`,
   header `Retry-After: 1`, and event `request.shed` with code `REQUEST_SHED`. It is not queued, and it
   does not wait.
+- One owner exception (owner decision, 2026-12-08,
+  `entitlement-api: docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`; contract
+  `entitlement-api: docs/contracts/entitlement-api/rate-limits.md`): an Entitlement API heavy-route request
+  that the in-flight cap admitted waits at its admission gates. The gates are the per-requester rate bucket,
+  the per-identity cap, the heavy slot, the effective-access slot and the HTTP explain per-requester bucket.
+  The wait lasts up to `ENTITLEMENT_API_HEAVY_ADMISSION_WAIT` (default `5 s`), capped by the request
+  deadline. Then the request gets `429` `HEAVY_QUERY_RATE_LIMITED` with `Retry-After: 1`
+  (`entitlement-api: internal/httpserver/effective_access.go`, `heavyQueryRetryAfterSeconds`). The in-flight
+  cap still sheds at once with `503`. The process-wide explain buckets and the gRPC explain still refuse at
+  once with `429`.
 - `/api/health` and `/api/ready` are never shed. Shedding readiness makes an overloaded service look
   dead to the orchestrator and turns load into a restart loop.
 - Work that must survive gains persisted durable ownership before an application acceptance receipt is
