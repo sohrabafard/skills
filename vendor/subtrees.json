@@ -26,7 +26,6 @@
       "remote": "claude-plugins-official-upstream",
       "url": "https://github.com/anthropics/claude-plugins-official.git",
       "branch": "main",
-      "pinned_commit": "f42c6edab38a90e56b7120a45525c541dee86ecc",
       "codex_src_roots": []
     },
     {
@@ -35,7 +34,6 @@
       "remote": "knowledge-work-plugins-upstream",
       "url": "https://github.com/anthropics/knowledge-work-plugins.git",
       "branch": "main",
-      "pinned_commit": "73b2b2dc0cf8467da112d0ef6b555ab022ee219d",
       "codex_src_roots": [
         "vendor/knowledge-work-plugins/design/skills",
         "vendor/knowledge-work-plugins/product-management/skills"
