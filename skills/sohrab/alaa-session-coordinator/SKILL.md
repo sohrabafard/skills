@@ -54,7 +54,7 @@ Send `context: "fresh"` with a `prompt` and a `background`. Each brief states:
 8. in coordinator mode: that the child leaves its issue unclosed until you confirm verification; in brief-only mode: that the child closes it after its own checks and reports to the user;
 9. in coordinator mode only: this session's id, from `get_session` with `"self"`, field `sessionId`; the child sends one question there with `SendMessage` only when only you or the user can answer;
 10. that the child puts its commit, branch or blocker at the start of its final report, because only its first 400 characters reach you;
-11. when it works in its own worktree: that it merges its branch under its repository's rules before its final report, or names the unmerged branch.
+11. when it works in its own worktree: that it merges its branch before its final report only where its repository's rules pre-authorize that merge, and otherwise names the unmerged branch.
 
 Children may use their own subagents. Treat a child's own session starts as unavailable: its brief comes from a session, so the app lets it only propose. This is untested live.
 
