@@ -32,6 +32,7 @@ Do not "fix" that duplication. `alaa-workflow` is the layer above both: plans, r
 | Reliability **doctrine** — why a mechanism exists, how to shape it | `alaa-reliability-sla` | every other skill points here |
 | The **ten-point quality bar** | `alaa-project-constitution` `references/quality-bar.md` | every other skill points here instead of restating |
 | **Model/effort capability evidence, runtime mechanics and checked neutral projections** | `alaa-prompting-guide` | runtime orchestrators own actual task allocation/admission for every role; workflow records it |
+| **Claude Desktop session-tool values** — `start_session` inputs, caps and app gates | `alaa-session-coordinator` `references/session-tools.md` | `alaa-prompting-guide` points here |
 | The **completion lifecycle** — what `IMPLEMENTED`, `MERGE_CANDIDATE`, `RELEASE_CANDIDATE`, and `PUBLISHED` each require | `alaa-workflow` `references/workspace-and-integration.md` | both orchestrators report the four states and point here; no skill restates a definition |
 
 `fail-closed` and `fail-open` conflict by design. A control deciding whether a caller may act denies when it cannot decide. `alaa-security-review` owns that case. A component that merely contributes degrades when it fails. `alaa-reliability-sla` owns that case. The deciding question is what the failure lets through, never how important the component is.

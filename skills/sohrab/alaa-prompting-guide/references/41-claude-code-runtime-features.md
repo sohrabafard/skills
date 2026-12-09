@@ -214,6 +214,7 @@ When a command is rejected:
 - Agent view (`claude agents`): independent background sessions, each in its own worktree. Research preview.
 - `/batch`: a bundled skill that splits one large change into 5 to 30 worktree-isolated subagents, each opening a pull request.
 - `/alaa-workflow`: durable multi-phase work.
+- `/alaa-session-coordinator`: one Desktop Code-tab child session per repository for a multi-repository goal. That skill owns the Desktop session-tool values.
 
 ## Caveats
 

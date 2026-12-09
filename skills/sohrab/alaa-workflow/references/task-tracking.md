@@ -151,7 +151,7 @@ Under `beads`:
 | `description` | Goal, scope, output, and a link to the plan and phase |
 | `spec_id` | A real file spec, as repository name and repository-relative path, e.g. `skills:docs/_agent_plans/<stem>.md` |
 | `acceptance` | The task's criterion, or an exact reference into the plan |
-| `design` | A decision affecting the task, plus its reference link |
+| `design` | A decision affecting the task, plus its reference link. In `/alaa-session-coordinator` brief-only mode: the paste-ready session brief, by the owner's convention |
 | `notes` | Position, including blockers, and next step, as the checkpoint block of `references/context-continuity.md` `## Status and position` |
 | comments | Learned knowledge as tagged comments (`references/context-continuity.md` `## Task resume and phase resume`); events, including interim validation runs; and curation outcomes when no plan exists |
 | close reason | A closed task's result (see `## Close reason`) |

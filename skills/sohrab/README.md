@@ -134,6 +134,7 @@ Every folder in this directory appears exactly once between the markers below, a
 - `alaa-codex-runtime-ops` — Codex recovery inside WSL/Linux: sandbox failures, Bash and POSIX paths, filesystem/process permissions, Docker sockets, session state, and scoped exact-command escalation.
 - `alaa-memory-os` — a store-agnostic memory operating model: what is worth recording, in what note shape, and with what recall budget. Its two modes, local and Hindsight, each get one adapter reference and neither is the subject.
 - `alaa-legacy-path-map` — translates a legacy Windows drive path found in a project document, plan, handoff, or recalled Hindsight memory to its WSL location from an evidence-backed table, verifying the result exists and never writing the old path into a file or memory.
+- `alaa-session-coordinator` — turns a Claude Desktop Code-tab session into a coordinator for a multi-repository goal: one child session per repository with a complete brief, tracked questions, results verified in each repository; outside the Desktop Code tab it writes the briefs into Beads issues instead.
 - `alaa-extract-agent-lessons` — an intermediate and final curation gate that extracts evidence-backed decision interfaces, judgment rubrics, and durable knowledge cards, keeps active candidates in `alaa-workflow`, and publishes only authorized durable knowledge through `alaa-memory-os`.
 
 ### PHP / Laravel and service engineering

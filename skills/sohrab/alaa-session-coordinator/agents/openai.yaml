@@ -1,0 +1,6 @@
+interface:
+  display_name: "Alaa Session Coordinator"
+  short_description: "Coordinate one child session per repository"
+  default_prompt: "Use $alaa-session-coordinator to split this multi-repository goal into one brief per repository; where the Desktop session tools are absent, write each brief into that repository's Beads issue and report."
+policy:
+  allow_implicit_invocation: false
