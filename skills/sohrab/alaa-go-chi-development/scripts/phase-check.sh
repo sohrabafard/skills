@@ -30,7 +30,8 @@ WHAT IT READS (three authority locations, all inside <kit-repo-root>)
 EXTRACTION RULES (deliberately explicit, so a reading can be reproduced by hand)
   Scope-record citation: any match of
       change-requests/YYYY-MM-DD-<kebab-slug>-scope.md
-  Phase name: an ALL-CAPS underscore token inside backticks, on a line that also
+  Phase name (outside Markdown table rows): an ALL-CAPS underscore token inside
+  backticks, on a line that also
   contains "phase", "scope", or "activat" (case-insensitive), excluding the
   documented non-phase tokens: NOT_ASSESSED_KIT_FIRST, NEEDS_CONFIRMATION,
   NOT_ASSESSED, DO_NOT_EDIT, KIT_SOURCE, KIT_CONSUMER (repository modes).
@@ -71,7 +72,9 @@ cite_refs() { # $1 = file
 
 phase_tokens() { # $1 = file
   [ -r "$1" ] || return 0
-  grep -iE 'phase|scope|activat' "$1" 2>/dev/null \
+  # Markdown tables record consumer inventory, not phase declarations.
+  grep -vE '^[[:space:]]*[|]' "$1" 2>/dev/null \
+    | grep -iE 'phase|scope|activat' \
     | grep -oE '`[A-Z][A-Z0-9]*(_[A-Z0-9]+)+`' \
     | tr -d '`' \
     | grep -vxE "$IGNORE_RE"
