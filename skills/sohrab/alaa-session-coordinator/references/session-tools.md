@@ -11,7 +11,7 @@ Lookup values for the Claude Desktop session tools that `SKILL.md` uses. Source:
 
 ## Tools and how to load them
 
-The Desktop app serves these tools. A terminal `claude` session and Codex do not have them.
+The Desktop app serves these tools. A terminal `claude` session does not have them.
 
 | Tool | Use |
 |---|---|

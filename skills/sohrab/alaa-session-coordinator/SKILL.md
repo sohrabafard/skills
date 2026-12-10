@@ -1,6 +1,6 @@
 ---
 name: alaa-session-coordinator
-description: "Coordinator mode for a Claude Desktop Code-tab session whose goal needs changes in several repositories: it starts one child session per repository with the Desktop session tools, gives each a complete brief, tracks the children, answers or forwards their questions, verifies each result in that repository, and reports. Use when the user asks to split a multi-repo goal into per-repository sessions, to start or manage sessions in other repos, or to coordinate cross-repository work. Outside the Desktop Code tab (terminal CLI, Codex) it writes each brief into a Beads issue for the user to start instead. Do not use for parallel lanes inside one repository, which are subagents under /alaa-cc-orchestrator; for a durable multi-phase plan, which is /alaa-workflow; or for one follow-up session the agent proposes on its own."
+description: "Coordinator mode for a Claude Desktop Code-tab session whose goal needs changes in several repositories: it starts one child session per repository with the Desktop session tools, gives each a complete brief, tracks the children, answers or forwards their questions, verifies each result in that repository, and reports. Use when the user asks to split a multi-repo goal into per-repository sessions, to start or manage sessions in other repos, or to coordinate cross-repository work. Claude Code only; in a terminal Claude Code session it writes each brief into a Beads issue for the user to start instead. Do not use under Codex, which has its own mechanism; for parallel lanes inside one repository, which are subagents under /alaa-cc-orchestrator; for a durable multi-phase plan, which is /alaa-workflow; or for one follow-up session the agent proposes on its own."
 ---
 
 # Alaa Session Coordinator
@@ -13,6 +13,7 @@ This skill owns the Desktop session-tool values. Before you call a session tool,
 
 ## When NOT to use
 
+- The runtime is Codex rather than Claude Code. Codex has its own mechanism; do not use this skill there.
 - Parallel lanes inside one repository: subagents under `/alaa-cc-orchestrator`.
 - A durable multi-phase plan, resume or handoff: `/alaa-workflow`. This skill can run inside one of its phases.
 - A single follow-up session you propose on your own: the host's own session rules cover it.
@@ -27,7 +28,7 @@ This skill owns the Desktop session-tool values. Before you call a session tool,
 The start tools exist only in the Claude Desktop Code tab. Load them with the `ToolSearch` query in the reference.
 
 - When `start_session` loads, use **coordinator mode**.
-- When it does not load, or `ToolSearch` is absent (terminal `claude`, Codex), use **brief-only mode**. Never start a session with `claude --bg` or another CLI: such a session is not in the Desktop sidebar, and the WSL CLI can block on login or MCP approval.
+- When it does not load, for example in terminal `claude`, use **brief-only mode**. Never start a session with `claude --bg` or another CLI: such a session is not in the Desktop sidebar, and the WSL CLI can block on login or MCP approval.
 
 ## Coordinator mode: before the first start
 
@@ -86,4 +87,4 @@ After the gates, put each brief, paste-ready, in the `design` field of that repo
 ## Stop
 
 - Success: every child's result is verified in its repository and reported, and every issue states its true status. In brief-only mode, success is every brief written and its issue reported to the user.
-- Blocked: the user has not asked for per-repository sessions; a start, a folder or an issue is refused; a child fails verification twice; a child is silent and waits for the user; or a child needs a decision only the user can make. Report the blocker and the next safe action.
+- Blocked: the user has not asked for per-repository sessions; a start, a folder or an issue is refused; a repository has no reachable Beads workspace; a child fails verification twice; a child is silent and waits for the user; or a child needs a decision only the user can make. Report the blocker and the next safe action.
