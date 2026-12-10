@@ -16,6 +16,9 @@ Run each gate once and keep its full output:
 - `composer audit --locked --format=json`, and `npm audit --json` when a `package.json` exists.
 - The frontend build, when the frontend ships. It ships when its build output is tracked or served, a Blade or Inertia entrypoint references it, or a container build stage runs it. Otherwise `npm audit` closes the npm side.
 - The boot proof below.
+- The image proof in `40-runtime-platform-and-container-images.md` *Proof*, when a platform item changed.
+
+For a manifest other than `composer.json`, `15-node-go-and-other-ecosystems.md` names the gates and the boot proof that replace the Composer and Artisan commands in this file.
 
 ## One failure list
 

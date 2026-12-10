@@ -1,5 +1,7 @@
 # Apply and recover
 
+This file gives the Composer and npm commands. `15-node-go-and-other-ecosystems.md` gives the equivalent commands for pnpm, Yarn, Go and other ecosystems; every rule here applies to them. Apply the target platform first, through `40-runtime-platform-and-container-images.md` *Apply*.
+
 `composer.lock` declares the dependency set. `vendor/` is the installed tree. `composer update` rewrites both, and not atomically.
 
 ## Restore point
@@ -23,7 +25,7 @@ Run `composer why-not <vendor/package> <version>` and record its output verbatim
 
 - Never force a move past a confirmed blocker, and never hand-edit `composer.lock`.
 - `--ignore-platform-req` and `--ignore-platform-reqs` are forbidden: they produce a lock that cannot install on the target runtime.
-- Set `config.platform` only to the production image's actual PHP version and extensions. When you do not know them, that is the first stop condition in `SKILL.md`.
+- Set `config.platform` only to the target platform's actual PHP version and extensions. When you do not know them, that is the first stop condition in `SKILL.md`.
 - For a test regression that only one package causes and no repair removes, pin that package to its previous version in `composer.json`, and record the failing test, the package and both versions.
 
 ## Undo
