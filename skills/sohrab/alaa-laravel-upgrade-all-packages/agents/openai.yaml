@@ -1,7 +1,0 @@
-interface:
-  display_name: "Alaa Laravel Upgrade All Packages"
-  short_description: "Dependency, framework and container image upgrade"
-  default_prompt: "Use $alaa-laravel-upgrade-all-packages to upgrade this repo's dependencies, runtime platform and container images to their latest stable, compatible releases and run its gates."
-
-policy:
-  allow_implicit_invocation: true

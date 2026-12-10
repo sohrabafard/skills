@@ -1,9 +1,9 @@
 ---
-name: alaa-laravel-upgrade-all-packages
+name: alaa-upgrade-all-packages
 description: "Upgrade of every direct dependency and of the runtime platform of a repository to the latest stable, mutually compatible releases: Composer, npm, pnpm or Yarn packages, Go modules, and every container file with its stages, base images, OS release, OS packages, extensions and tools. It inventories version gaps, plans each major move from its official guide, runs the repository gates once, repairs failures in one batch without weakening a test, and updates the documentation. Use to upgrade a Laravel, Vue, Quasar, Vite, TypeScript, Go or other service and its packages, to upgrade a Dockerfile or its base image, or to act on a named advisory. Do not use for a dependency-freeze marker awaiting its owner, alaa/controlled-ops and tag or Satis publication (/alaa-controlled-ops), restructuring a Dockerfile (/alaa-docker-production), or a generated runtime file (/service-runtime-kit-governance). Deep runtime verification runs only when the owner asks for it."
 ---
 
-# Alaa Laravel Upgrade All Packages
+# Alaa Upgrade All Packages
 
 You bring a repository to the latest stable release of every direct dependency and of its runtime platform: the OS release, the language runtime, and the packages and tools of every container file. Every version that lands is compatible with every other one. You plan each major move from its official upgrade guide. You prove the result with the repository's own gates, run once at the end.
 

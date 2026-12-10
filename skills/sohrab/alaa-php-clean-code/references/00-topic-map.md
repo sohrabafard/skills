@@ -72,7 +72,7 @@ Routing is mandatory, not advice. If a row fires, do not continue the affected p
 | A test, or any claim that a check passed | `/alaa-testing-strategy` |
 | CI, Pint or PHPStan configuration, a test command, or a quality gate | `/alaa-cicd-laravel-postgres` |
 | README, docs, Postman collection, env docs, or a diagram | `/alaa-repo-docs`; the output language rule is in `documentation-and-artifacts.md` |
-| A composer dependency bump, or a Laravel 12 → 13 upgrade | `/alaa-laravel-upgrade-all-packages` |
+| A composer dependency bump, or a Laravel 12 → 13 upgrade | `/alaa-upgrade-all-packages` |
 | A Crockford Base32, integer, string, or UUIDv7 codec that must match JS, shell, or HAProxy Lua | `/alaa-crockford-base32-codecs` |
 | A destructive, irreversible, or production-affecting operation | `/alaa-controlled-ops` |
 | Delegation to subagents, lane planning, or a review gate | `/alaa-cc-orchestrator` (Claude Code), `/alaa-codex-orchestrator` (Codex) |
