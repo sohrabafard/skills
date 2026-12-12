@@ -267,25 +267,23 @@ across the three services:
 
 ### Freshness of cached answers
 
-The freshness budget is 60 seconds, in every service. A cached answer may show data up to 60 seconds after a source
-change, including a grant revocation or expiry, only when the owner of the service has classified every consumer of that
-answer and documented the budget. Without that classification no delay is approved. Authorization decisions at the
-gateway do not use this budget; the gateway rules above govern them.
+Each cache has its own **freshness budget**: the longest time that its answer may stay wrong after the data changed. No
+fleet-wide value exists, because the harm of an old answer differs between services and between caches of one service.
 
-When an entry's TTL is 60 seconds or less, a best-effort flush after the commit is enough. A longer TTL needs the durable
-delivery or the verified generation in `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`,
-section *Cache tags*. That section owns how an answer is stored, flushed and proven.
+1. The owner of the service classifies every consumer of the answer, and decides the budget from the harm that an old
+   answer does to the most sensitive one. Without that decision no delay is approved.
+2. The registry row of the cache in `29-redis-key-registry.md` records the budget, the reason for the cache and the TTL.
+   Never copy the budget or the TTL of another cache.
+3. The TTL is a runtime setting of that cache. `/alaa-data-layer`
+   `references/40-redis-verification-and-anti-patterns.md`, section *Cache tags*, decides from the TTL and the budget how
+   the flush is delivered.
 
-Content course summaries may retain entries for up to one hour, because the read path verifies a generation updated in the
-source transaction, and the invalidation covers every write that affects the summary.
+Authorization decisions at the gateway have no freshness budget here; the gateway rules above govern them.
 
-Entitlement API (owner decisions, 2026-12-08 and 2026-12-12):
+Entitlement API:
 
-- `effective-access`, `explain-by-object` and `explain-by-user` entries stay at 60 seconds or less and use cache tags. The
-  keys and the tag kinds are in `29-redis-key-registry.md`. A process without Redis and the bootstrap seed flush nothing,
-  so the TTL bounds their delay.
 - An `effective-access` hit makes no PostgreSQL query and is served before the admission gates.
-- Exception to the TTL cut: an explain answer may be up to 60 seconds late at a grant's `valid_from` or `valid_until`.
+- A process without Redis and the bootstrap seed flush nothing, so the TTL bounds their delay.
 - The decision record is `entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
 
 ## Concurrency and load
