@@ -89,8 +89,29 @@ This section is the one fleet rule for dropping a cached answer when its data ch
 operations: `Remember(key, tags, ttl, load)` and `Flush(tags)`.
 
 A **tag** names one thing that an answer depends on inside one project, for example one user or one role. Its Redis
-value is a random id. The key template, the id format and the digest are `/alaa-services-contract`
-`references/29-redis-key-registry.md`, section *Cache tag keys*.
+value is a random id. `/alaa-services-contract` `references/29-redis-key-registry.md` owns the key template, the id
+format and the digest, and its section *Cached answers* lists what each service already caches and which tags flush it.
+Read that list before you add a cache or an invalidation.
+
+### Choosing the tags
+
+1. **Tag the values by which the query selects rows,** one tag for each value. Never tag only the rows that it found: a
+   row that a later write adds was not among them, so its write would flush nothing.
+2. **Use a wide tag only for an answer that depends on everything under it.** Each write under a wide tag drops every
+   answer that stores it.
+3. **Give a narrow and a wide dependency different kinds.** With one shared key, each write of the wide kind also drops
+   the answers that need only the narrow one.
+4. **Limit the number of tags of one question.** Each missing tag is a new Redis key, so a question whose length the
+   caller controls lets one request create any number of keys. Count the tags of the largest question that the service
+   must cache, and set the limit a little above it. Above the limit, answer from Postgres, store nothing and join no
+   other load: without tag ids, a join can return an answer read before a flush.
+
+**Example, `entitlement-api`.** The question is which courses a user can reach. The query selects grants by the user, the
+user's roles and the user's regions, so the answer stores one tag for each of them. A new grant to one of those roles
+flushes it, although that grant did not exist when the answer was stored. A page with a cursor also stores the
+project-wide tag, because its cursor is valid only while no grant in the project changes. The largest such question needs
+25 tags: one user, 16 roles, seven regions and the project. The limit is therefore 32. It matters for the diagnostic
+query, where an administrator can name any number of roles.
 
 ### Order of operations
 
@@ -136,8 +157,7 @@ id that no longer exists, so no read accepts it.
   the load ended, never because the error is a deadline error. Reason: a refused wait for a pool connection is a deadline
   error too, and every caller would then repeat the load until its own deadline.
 - Every entry has a positive, runtime-configurable TTL counted from the start of the read. Cut it at the next moment the
-  data changes by time alone, unless `/alaa-services-contract`
-  `references/22-failure-load-and-deprecation-contract.md` records an owner exception for that answer.
+  data changes by time alone, unless the registry row of that cache allows a delay there.
 - Everything that changes the answer is in the entry key: project, user or requester, roles, location, permissions,
   filters and page.
 - The project and the actor come only from the verified gateway context, with the guest exception that
@@ -161,14 +181,15 @@ forms until the last old process stops.
 
 ### Freshness rule
 
-`/alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`, section *Freshness of cached
-answers*, owns the freshness budget and who may use it. The entry TTL decides how the flush is delivered:
+Each cache has its own freshness budget. `/alaa-services-contract`
+`references/22-failure-load-and-deprecation-contract.md`, section *Freshness of cached answers*, states who decides it and
+where it is recorded. The entry TTL compared with that budget decides how the flush is delivered:
 
 - **TTL inside the budget:** a best-effort flush after the commit is enough. A failed flush never fails the committed
   write. A lost flush leaves the answer stale for at most the TTL. The service enforces this limit: its configuration
   validation refuses to start with an entry TTL above the budget. A documented limit alone is not enough, because one
   changed setting would silently make the delivery too weak.
-- **Longer TTL:** record the invalidation in the source transaction and deliver it with retry until it succeeds.
+- **TTL above the budget:** record the invalidation in the source transaction and deliver it with retry until it succeeds.
   Prove the budget even with relay lag, Redis recovery and concurrent fills: a Redis failover or restore can bring back a
   deleted tag id, and only the TTL then bounds the stale answer. A generation that the source transaction writes and that
   every read verifies also satisfies this rule.

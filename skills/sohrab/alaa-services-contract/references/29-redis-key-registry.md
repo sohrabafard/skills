@@ -71,6 +71,10 @@ that the owner approved on that day).
 - **TTL.** The registry row states one finite TTL for the tag, at least as long as the longest TTL of an entry that
   stores the tag.
 
+- **Entry digest.** When the inputs of an answer hold a user id or do not fit a key, the entry key carries
+  `<question_hmac>`: the same digest over two fields, the `<resource>` segment and the serialized inputs. The inputs are
+  everything besides the project that changes the answer. Request and trace ids change no answer, so leave them out.
+
 Test vector for the digest, which every implementation asserts. The HMAC key is the 32 ASCII bytes
 `0123456789abcdef0123456789abcdef`:
 
@@ -103,8 +107,40 @@ Status: `live` is in code and conforms; `planned` is an accepted design not yet 
 non-conforming, with the conforming target. Inventory read from working
 trees on 2026-10-10; `authz-sidecar` rows re-read at `ac89ce0` (CACHE-1 P5) and at `c7f5286` (kid segment); the `auth:sms:v1:` and
 `auth:totp:` rows re-read at `auth` `8fa95e7` on 2026-10-21 (Phases 5 to 8 are merged into `auth` `main`); the
-`entitlement-api` rows re-read at `dcaf945` on 2026-12-12. A deployed `entitlement-api` from before `dcaf945` still uses
-the keys `entitlement:*:v2`, `effective-first ... v1` and `grant-version:v1`; they expire within 24 hours after it stops.
+`entitlement-api` rows read at `dcaf945` on 2026-12-12.
+
+### Cached answers
+
+One row for each answer that a service caches under cache tags. Read the row before you add a cache, an invalidation or a
+write path in that service:
+
+- **The tags already cover what your write changes:** raise the change event of the service, and add nothing else. The
+  listener flushes every answer that depends on it. A key delete, a version bump, a shorter TTL or a second cache beside
+  it is needless work.
+- **A tag is missing:** add its kind to the row and to the listener in the same change.
+- **The answer has no row:** decide first whether it is worth caching, then add the row with the code. *Allowed delay* is
+  the freshness budget of that cache (`22-failure-load-and-deprecation-contract.md`, *Freshness of cached answers*).
+
+A cached answer without tags has its row in *Key templates*.
+
+**`entitlement-api`.** Every key starts with `entitlement-api:<env>:<project_id>:`. Source:
+`internal/cache/redis/tag_cache.go`. The service documents its own cache behaviour in
+`entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`; the decision record is
+`entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
+
+| Answer | Key after the prefix | Why it is cached | Allowed delay | TTL | Tags stored | Status |
+|---|---|---|---|---|---|---|
+| Effective access: the objects a user can reach | `effective:<question_hmac>:v3` | The signed-in course list on the homepage reads it after each login | 60 s; none at a grant's `valid_from` or `valid_until` | `EFFECTIVE_ACCESS_CACHE_TTL`, 60 s, cut at the next validity boundary and at the cursor expiry | One `principal-<type>` for each principal of the request; also `project-grants` on a page with a cursor | live |
+| Explain by user: why a user has access | `explain-user:<question_hmac>:v3` | An administrator's diagnostic query that is heavy on PostgreSQL | 60 s, also at `valid_from` and `valid_until` (owner, 2026-12-12) | `EXPLAIN_CACHE_TTL`, 60 s; empty answer `EXPLAIN_NEGATIVE_CACHE_TTL`, 15 s | One `principal-<type>` for each principal of the subject | live |
+| Explain by object: who has access to an object | `explain-object:<question_hmac>:v3` | As above | As above | As above | `object-project`, and one `object-<type>` for the object and each of its ancestors | live |
+
+| Tag kind | Names | Flushed after the commit of |
+|---|---|---|
+| `principal-user`, `principal-role` (both by digest), `principal-country`, `principal-ostan`, `principal-shahrestan`, `principal-bakhsh`, `principal-shahr`, `principal-shobe`, `principal-school` | The user, role or region that a grant is given to | Each change of a grant to that principal. A change that moves a grant flushes the old and the new principal |
+| `object-project`, `object-course`, `object-set`, `object-content` | The object that a grant is given on | Each change of a grant on that object or of the object's stored ancestors, for the old and the new object |
+| `project-grants`, `<tag_id>` `all` | Every grant of the project | Each grant change in the project. `object-project` is separate: it covers only grants on the project object |
+
+Tag TTL: 3600 s.
 
 ### Effective prefix per Laravel service
 
@@ -125,10 +161,6 @@ their own logical database or instance.
 
 | Current template | Source | Purpose | TTL | Invalidation | Status and target |
 |---|---|---|---|---|---|
-| `entitlement-api:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1`. `<kind>` is `principal-user`, `principal-role`, `principal-country`, `principal-ostan`, `principal-shahrestan`, `principal-bakhsh`, `principal-shahr`, `principal-shobe`, `principal-school`, `object-project`, `object-course`, `object-set`, `object-content` or `project-grants` | entitlement-api `internal/cache/redis/tag_cache.go`; listener `internal/app/cache_flush.go`; section *Cache tag keys* above | Cache tags. `principal-<type>` and `object-<type>` name the principal and the object of a grant. `principal-user` and `principal-role` use the digest; every other `principal-` and `object-` kind uses the id in clear. `project-grants` has the `<tag_id>` `all` and covers every grant of the project; `object-project` covers only grants on the project object, so the two never share a key. A question with more than 32 tags is neither cached nor joined | 3600 s, renewed by each fill that uses the tag | Deleted after the commit of each write that changes a grant or the object context of a grant: the tags of the old and the new principal and object, and `project-grants` on every such write | live |
-| `entitlement-api:<env>:<project_id>:effective:<question_hmac>:v3` (`<question_hmac>` is built as in the `explain-object` row below, with the literal `effective`, over the JSON of the cursor scope, subject fingerprint, registry version, enumeration basis, filter hash, limit and the raw signed cursor, which is null on the first page) | entitlement-api `internal/effectiveaccess/service.go` (`prepare`, `load`); `internal/cache/redis/tag_cache.go` | Every effective-access page, the self-effective course first page included | min(`EFFECTIVE_ACCESS_CACHE_TTL` 60 s counted from before the PostgreSQL read, cursor expiry, next grant validity boundary) | Cache tags: one `principal-<type>` tag for each principal of the request; also `project-grants` when the page has a next page or is a continuation page | live |
-| `entitlement-api:<env>:<project_id>:explain-object:<question_hmac>:v3` (`<question_hmac>` is the HMAC-SHA256, 64 lowercase hexadecimal characters, over two length-prefixed fields as in the tag digest: the literal `explain-object`, then the JSON of the normalized question, which includes the requester and excludes the request and trace ids. It is keyed because the question holds user ids) | entitlement-api `internal/domain/explain/service.go` (`answer`); `internal/cache/redis/tag_cache.go` | Explain-object result | `EXPLAIN_CACHE_TTL` 60 s; empty result `EXPLAIN_NEGATIVE_CACHE_TTL` 15 s; both counted from before the PostgreSQL read | Cache tags: `object-project`, and one `object-<type>` tag for the object and for each course, set or content ancestor | live |
-| `entitlement-api:<env>:<project_id>:explain-user:<question_hmac>:v3` (`<question_hmac>` as above, with the literal `explain-user`) | same files | Explain-user result | as above | Cache tags: one `principal-<type>` tag for each principal of the request | live |
 | `wa-api:<env>:<project_id>:reports:<route>:<sha256>:v1` | wa `wa-api/internal/infrastructure/httpapi/reportcache.go` | One authorized `/api/v1/reports` answer for a preset period or for today; `<sha256>` covers the caller's scopes and every answer-changing input. Member routes, custom periods and failed, degraded or timed-out answers are never stored. `<app>` is `wa-api`, the workload, although the service is `wa` | `WA_API_REPORT_CACHE_TTL_PRESETS` (default 60 m) for the 7, 30 and 90 day presets; `WA_API_REPORT_CACHE_TTL_TODAY` (default 60 s); each within 1 s to 24 h or boot fails | TTL only | live |
 | `news:corpus:v2:<project_id>:<corpus_version>` | news `internal/infrastructure/rediscache/corpus.go:183-184` | Published corpus | `NEWS_CORPUS_CACHE_TTL`, default 15 s (`corpus.go:69-70`) | Version shard bump | gap: `news:<env>:<project_id>:corpus:<corpus_version>:v2` |
 | `news:corpus:s<shard>:version` | news `internal/application/port/ports.go:51-60` | Corpus version counter, 16 shards | none: persistent by kit design | `INCR` post-commit on every write | gap: no TTL; target `news:<env>:corpus:s<shard>:version` (the kit requires the `:version` suffix, alaa-go-chi `rediskit/invalidator.go:23`) |
@@ -155,7 +187,7 @@ their own logical database or instance.
 | `auth:<env>:registration-policy:v1:<project_int>` | auth `app/Repositories/Registration/CachedProjectRegistrationPolicyRepository.php` | One project's registration policy | `AUTH_REGISTRATION_POLICY_CACHE_TTL_SECONDS`, default 600 s | Dropped on a policy write; TTL bounds a failed drop | gap: integer project id and version before the id; target `auth:<env>:<project_id>:registration-policy:v1` |
 | `available-bank-gateway-urls` | auth `app/Helpers/helpers.php` | Gateway list | `CACHE_1`, default 0 (`config/constants.php`) | TTL | gap: `auth:<env>:bank-gateway-urls:v1` |
 | `sms:rate:bucket:mediana`, `sms:rate:override:mediana` | auth `app/Services/SmsRateLimiter.php` | Legacy Mediana token bucket and its operator override | Bucket 120 s; override not read | TTL | gap: no `<app>`, no `<env>`; target `auth:<env>:sms-rate:mediana:v1`, off the cache database |
-| `content:<env>:<project_id>:course-summary-page:first:v1` | content `app/Support/Content/Cache/RedisCourseSummaryCache.php` | PostgreSQL generation fingerprint and up to 100 viewer-neutral course summaries | `CONTENT_COURSE_SUMMARY_CACHE_TTL_SECONDS`: 1..300 s, default 30 s. | Transactional PostgreSQL generation change invalidates the entry immediately. Old values expire by TTL. | live (opt-in, cache database 0) |
+| `content:<env>:<project_id>:course-summary-page:first:v1` | content `app/Support/Content/Cache/RedisCourseSummaryCache.php` | PostgreSQL generation fingerprint and up to 100 viewer-neutral course summaries | `CONTENT_COURSE_SUMMARY_CACHE_TTL_SECONDS`: 1..300 s, default 30 s. The contract allows up to one hour for this cache, because every read verifies the generation and every write that affects the summary changes it | Transactional PostgreSQL generation change invalidates the entry immediately. Old values expire by TTL. | live (opt-in, cache database 0) |
 | `content:rating-aggregation:active` | content `app/Support/Content/Ratings/RatingAggregationDispatcher.php:35` | Aggregation lease | `ratings.aggregation.lease_seconds`, default 120 s (`:105-108`) | Owner forgets it (`:100-101`) | gap: `content:<env>:rating-aggregation-lease:v1`, off the cache database (a lock) |
 | `comment-service:settings` | comment-service `app/Services/SettingsService.php:11` | Settings | none (`rememberForever`, `app/Repositories/CachedSettingsRepository.php:19`) | Forget on save (`app/Models/Setting.php:39`) | gap: no TTL; target `comment:<env>:settings:v<major>`, global |
 | `comment:<env>:<project_id>:public-root-count:<scope_fingerprint>:<generation>:v1` | comment-service `app/Repositories/PublicRootCountCache.php` | Default-visible, exact-target public root count. The SHA-256 fingerprint binds the target scope and configured TTL. The value is one nonnegative integer. | `COMMENT_PUBLIC_ROOT_COUNT_CACHE_TTL_SECONDS`: zero disables the cache, one to 30 seconds from the Redis observation before PostgreSQL reads. Hits do not renew expiry. | Deleting the project generation after commit makes prior entries unreachable. TTL removes old entries. | live in code, opt-in on a dedicated standalone cache endpoint, database 0 |

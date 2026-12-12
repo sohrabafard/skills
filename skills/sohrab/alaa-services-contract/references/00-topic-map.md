@@ -12,6 +12,7 @@ Use this file to choose the smallest reference file that owns the rule you need.
   - Read `10-core-service-contract.md` and `20-operational-and-observability-contract.md` first.
   - For a broker exchange, routing key, or queue name — including whether the message is an event or a command — read `23-queue-and-exchange-registry.md`.
   - For a Redis key — its fleet bindings of the `/alaa-data-layer` shape, TTL and registration rule, the per-service ACL pattern, or another service's registered key templates — read `29-redis-key-registry.md`.
+  - Before you cache an answer, or add a write that changes a cached one, read `29-redis-key-registry.md`, *Cached answers*: it lists what each service caches, why, for how long, and which tags already flush it.
 - `Mode A+ - Observability names and values`
   - Use when the task needs an exact observability name or value: an `OTEL_*` variable and its Ala default, a trace or route naming rule, an exception field name, or the current telemetry shape of a specific Ala service.
   - Read `20-operational-and-observability-contract.md` and `21-alaa-platform-observability-directive.md`.
