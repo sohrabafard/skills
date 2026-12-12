@@ -37,6 +37,51 @@ Caching attaches at the repository seam and nowhere else.
    cache afterwards. Reason: a cache in front of a partial repository has call sites that bypass both the read and
    its invalidation, so readers see a mix of fresh and stale rows with no error anywhere.
 
+## Cache tags in Go
+
+`40-redis-verification-and-anti-patterns.md`, section *Cache tags*, owns the rule. The kit has no tag capability yet.
+Before you plan tags in a kit consumer, read `60-configuration-and-kit-gaps.md`, section *Cache tags have no kit
+surface*; it decides what that service can do today. The wiring below sends one change from the use case to the flush.
+The names are illustrative.
+
+```go
+// application: the use case knows the event, not Redis.
+type GrantChanged struct {
+	ProjectID     uuid.UUID
+	Before, After *Grant // nil on create or revoke; a move needs the tags of both
+}
+
+type Events interface {
+	GrantChanged(ctx context.Context, event GrantChanged)
+}
+
+func (s *Service) Replace(ctx context.Context, in ReplaceInput) error {
+	var event GrantChanged
+	if err := s.store.WithTx(ctx, func(ctx context.Context, q Queries) (err error) {
+		event, err = replaceGrant(ctx, q, in)
+		return err
+	}); err != nil {
+		return err // a rollback raises nothing
+	}
+	s.events.GrantChanged(ctx, event) // after the commit, never inside WithTx
+	return nil
+}
+
+// infrastructure: the one cache listener, connected in the composition root.
+func (l *CacheListener) GrantChanged(ctx context.Context, event GrantChanged) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), l.flushTimeout)
+	defer cancel()
+	if err := l.tags.Flush(ctx, tagsFor(event)...); err != nil {
+		l.reportFlushFailure(ctx, err) // best effort: the entry TTL bounds the stale time
+	}
+}
+```
+
+- `context.WithoutCancel` keeps the flush alive when the client disconnects after the commit. The timeout still bounds it.
+- `Events` returns no error, because a failed flush never fails a committed write. This is enough only for an entry TTL
+  inside the freshness budget. For a longer TTL, apply the *Freshness rule* of
+  `40-redis-verification-and-anti-patterns.md`.
+
 ## Use the kit client; do not construct your own
 
 `rediskit.NewClient` is the only Redis client a kit consumer builds. `rediskit/config.go:84-85` states that the
@@ -139,7 +184,8 @@ State the level, then produce it. What counts as a test at each level is
 `/alaa-testing-strategy` `references/40-proof-strength.md`; this file states only which level applies.
 
 - The decorator's fallback on a transport error: level 2, a unit test with a fake that returns an error.
-- The cache-hit, clean-miss, and invalidate-on-write paths: level 2.
+- The cache-hit and clean-miss paths, and the flush on each write path: level 2.
+- The late-write race of *Cache tags*: level 6, against a real Redis.
 - Service behaviour with Redis actually stopped and then restarted: level 6, against a real Redis. A fallback that
   has only been unit-tested is a claim about a fake, not about the service.
 

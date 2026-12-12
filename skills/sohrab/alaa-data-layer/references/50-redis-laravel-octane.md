@@ -37,7 +37,7 @@ When any check fails: stop, report the gap, and complete the repository layer fi
 for the repository policy and the decorator pattern. Add caching afterwards.
 
 - Do: `CommentRepositoryInterface` → `PostgresCommentRepository` → add a `CachedCommentRepository` decorator, so
-  caching is one bounded class with explicit invalidation points.
+  caching is one bounded class, and one listener flushes its tags.
 - Do not: scatter `Cache::remember()` through controllers and services while some paths still query the model
   directly.
 
@@ -81,25 +81,31 @@ final class CachedCommentRepository implements CommentRepositoryInterface
 {
     public function __construct(
         private readonly CommentRepositoryInterface $inner, // PostgresCommentRepository
-        private readonly CacheRepository $cache,
+        private readonly TagCache $cache,
+        private readonly CommentCacheKeys $keys, // builds registered entry and tag keys
+        private readonly int $ttlSeconds,        // from configuration
     ) {}
 
-    public function findByPublicId(string $tenantId, string $publicId): ?CommentDto
+    public function findByPublicId(string $projectId, string $publicId): ?CommentDto
     {
         return $this->cache->remember(
-            "comment:{$tenantId}:{$publicId}:v1",
-            ttl: now()->addMinutes(10),
-            callback: fn () => $this->inner->findByPublicId($tenantId, $publicId),
+            $this->keys->comment($projectId, $publicId),
+            tags: [$this->keys->commentTag($projectId, $publicId)],
+            ttlSeconds: $this->ttlSeconds,
+            load: fn () => $this->inner->findByPublicId($projectId, $publicId),
         );
     }
 
     public function update(CommentDto $dto): void
     {
-        $this->inner->update($dto);                                       // truth first
-        $this->cache->forget("comment:{$dto->tenantId}:{$dto->publicId}:v1"); // then invalidate
+        $this->inner->update($dto); // no flush here; the listener owns it
     }
 }
 ```
+
+`TagCache` is the port for the two operations in `40-redis-verification-and-anti-patterns.md`, section *Cache tags*. No
+shared Laravel package implements it yet (2026-12-12). Until one exists, the service implements the port once, for all
+its repositories.
 
 Bind it in the provider so callers stay unchanged:
 
@@ -107,7 +113,9 @@ Bind it in the provider so callers stay unchanged:
 $this->app->bind(CommentRepositoryInterface::class, function ($app) {
     return new CachedCommentRepository(
         $app->make(PostgresCommentRepository::class),
-        $app->make('cache')->store(config('cache.default')),
+        $app->make(TagCache::class),
+        $app->make(CommentCacheKeys::class),
+        config('comment.cache_ttl_seconds'),
     );
 });
 ```
@@ -115,25 +123,30 @@ $this->app->bind(CommentRepositoryInterface::class, function ($app) {
 Rules:
 
 - Postgres stays the source of truth. The decorator contains no business logic and composes no queries.
-- A write method writes to the database first, then deletes the key. Do not write the fresh value into the cache
-  from the write path unless a measurement says otherwise: a delete cannot publish a value the transaction later
-  rolled back.
+- A write method writes to the database and touches no cache key. The listener in *Invalidation and flush discipline*
+  flushes.
 - Key shape follows `40-redis-verification-and-anti-patterns.md`.
-- The decorator is also where degraded mode lives: when the cache store throws, call `$this->inner` directly.
+- The degraded mode lives in the `TagCache` implementation: when Redis throws, it runs `load` and stores nothing.
+- `TagCache::remember` runs `load` and stores nothing while the connection has an open transaction
+  (`DB::transactionLevel() > 0`), because the read can then see uncommitted or older data. On a connection with a read
+  replica, `load` reads from the write connection.
 
 ## Cache-aside and stampede control
 
-- Default read: `Cache::remember(key, ttl, fn)` inside the decorator.
-- Hot keys with tolerable staleness: `Cache::flexible(key, [fresh, stale], fn)` serves stale inside the window and
-  refreshes after the response, which removes the synchronous recompute storm.
+- Default read: `TagCache::remember` inside the decorator. `Cache::remember` and `Cache::flexible` compare no tag id, so
+  use them only for an answer that no write invalidates before its TTL.
+- Hot keys of that kind with tolerable staleness: `Cache::flexible(key, [fresh, stale], fn)` serves stale inside the
+  window and refreshes after the response, which removes the synchronous recompute storm.
 - Must-be-fresh expensive keys: dogpile control with `Cache::lock("build:{key}", ttl)->block(...)` or
   `Cache::withoutOverlapping(...)`; losers wait or serve the previous value.
 - Same-request re-reads: `Cache::memo()`, a per-request memo that resets per Octane request.
 - Spread the expiry of wide fan-out keys with jitter; the jitter value belongs to `alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md`, per the TTL rule in
   `40-redis-verification-and-anti-patterns.md`.
-- Cache tags work on Redis, and every tag set stays tenant-scoped. Prefer a version-bump key where the tag
-  bookkeeping cost is not measured.
+- Never use Laravel `Cache::tags()` as the invalidation of an answer. Its Redis flush deletes the entry keys that the tag
+  lists at that moment, and it does not fence a late write: a request that read Postgres before the flush stores its old
+  answer after it. Use the tags of `40-redis-verification-and-anti-patterns.md`. Source: `RedisTaggedCache::flush` in
+  laravel/framework 13.46.0, read 2026-12-12.
 
 ## Redis beyond query caching (allowed in Laravel)
 
@@ -156,14 +169,45 @@ Unlike the Go lane, a Laravel service may use Redis for processing primitives, u
 Invalidate precisely and on events; never flush globally. The policy is in
 `40-redis-verification-and-anti-patterns.md`; the Laravel mechanics are:
 
-- Invalidate at the write path: a repository write method, or a domain event it emits, deletes the exact keys and
-  the list or aggregate keys it affects.
-- Wide fan-out: bump the version segment and let the old keys expire.
-- Do: `Cache::forget()` on specific keys, a tenant-scoped tag flush, or a version bump.
+- The service raises one domain event for each write that changes a cached answer. The event implements
+  `ShouldDispatchAfterCommit`, so Laravel delivers it after the commit and drops it on a rollback.
+- One listener maps the event to tags and flushes them. It stays synchronous and catches its own Redis error, because the
+  write is already committed and must not fail.
+- Raise the event explicitly in the service. A query-builder `update()` or `delete()` fires no Eloquent model event.
+
+```php
+final readonly class CommentChanged implements ShouldDispatchAfterCommit
+{
+    public function __construct(public string $projectId, public string $publicId) {}
+}
+
+final readonly class FlushCommentCache
+{
+    public function __construct(private TagCache $cache, private CommentCacheKeys $keys) {}
+
+    public function handle(CommentChanged $event): void
+    {
+        try {
+            $this->cache->flush([$this->keys->commentTag($event->projectId, $event->publicId)]);
+        } catch (\Throwable $e) {
+            report($e); // best effort: the entry TTL bounds the stale time
+        }
+    }
+}
+
+// In the service, inside the write transaction:
+DB::transaction(function () use ($dto): void {
+    $this->comments->update($dto);
+    event(new CommentChanged($dto->projectId, $dto->publicId));
+});
+```
+
+- This best-effort listener is enough only for an entry TTL inside the freshness budget. For a longer TTL, apply the
+  *Freshness rule* of `40-redis-verification-and-anti-patterns.md`.
 - Do not: `Cache::flush()`, `FLUSHDB`, or `FLUSHALL` in production code or a deploy script. On a shared instance
   that wipes sessions, locks, and other services' data, and the cold-cache stampede that follows can take the
   database down.
-- A deploy that changes a cached shape bumps the version segment or `CACHE_PREFIX`. It does not flush.
+- A deploy that changes a cached shape gives the entry key a new version segment. It does not flush.
 
 ## Degraded mode — keep serving when Redis is down
 
@@ -184,17 +228,21 @@ fail-closed question are in `40-redis-verification-and-anti-patterns.md`; below 
      service's runbook, or keep sessions on another store.
    - Queues on Redis: producers throw on dispatch. Decide per job whether the dispatch falls back to an outbox row
      or the failure surfaces. A RabbitMQ-backed service is unaffected.
-3. **Decorator fallback**: the decorator catches store exceptions and calls the inner repository, so a cache error
-   never reaches the caller:
+3. **Cache fallback**: the `TagCache` implementation catches a Redis or decoding error around its own cache calls and
+   runs `load` once, so a cache error never reaches the caller. Keep `load` outside the `try`: a database error is
+   not a cache error, and catching it would run the query twice.
 
 ```php
 try {
-    return $this->cache->remember($key, $ttl, $fetch);
+    $lookup = $this->lookup($key, $tags); // MGET, then SET NX for each missing tag
 } catch (\Throwable $e) {          // connection refused, timeout, serialization
     report($e);                     // once per burst; emit the fallback signal
-    return $fetch();                // direct DB read — the service stays up
+    return $load();                 // direct DB read — the service stays up
 }
 ```
+
+   A failed store after the load is caught and reported the same way, and the loaded answer is returned. The `failover`
+   store of item 1 does not fit tags: its stores hold different ids, so `TagCache` uses the Redis store directly.
 
 4. **Fail fast, not slow**: short connect and read timeouts plus phpredis retry with decorrelated jitter, so a
    hanging Redis costs milliseconds per request rather than seconds. Whether a long outage additionally warrants a
@@ -234,7 +282,7 @@ In addition to the shared list in `40-redis-verification-and-anti-patterns.md`, 
    reaches `Cache::` or `Redis::` for domain data.
 3. Config: client, retry and backoff values, timeouts, prefix, and the separation of cache, session, queue, and
    lock connections.
-4. Invalidation map: each cached key against the write path or event that invalidates it.
+4. Invalidation map: each entry key with its tags, and each write path with the event and the tags it flushes.
 5. Degraded mode: the failover store order, `CacheFailedOver` alerting, the fail-open or fail-closed decision per
    lock and per limiter, and the result of stopping Redis.
 6. Octane: connection growth checked, and no Redis usage in provider `register()` or `boot()`.

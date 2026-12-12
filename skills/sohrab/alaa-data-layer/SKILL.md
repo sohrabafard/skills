@@ -30,7 +30,7 @@ A refactor that changes no schema, query, or cache surface. A request to add a d
 | pick the store for a fact, design a table, or tenant-scope a query or unique key | `references/10-postgres-design-and-tenant-boundaries.md` |
 | touch a table that already holds production rows | `references/20-schema-migrations-and-performance.md` |
 | tune a query, claim rows, build a projection, size a pool, or handle a saturated Postgres | `references/30-concurrency-projections-and-pooling.md` |
-| key, expire, invalidate, lock, or rate-limit in Redis, in any language | `references/40-redis-verification-and-anti-patterns.md` |
+| key, expire, tag, flush, invalidate, lock, or rate-limit in Redis, in any language | `references/40-redis-verification-and-anti-patterns.md` |
 | add or change Redis in a Laravel or Octane service | `references/50-redis-laravel-octane.md` |
 | add or change Redis in a Go service on `alaa-go-chi` | `references/51-redis-golang.md` |
 | set a data-store timeout, pool size, or retry count, or find no environment key for it | `references/60-configuration-and-kit-gaps.md` |
