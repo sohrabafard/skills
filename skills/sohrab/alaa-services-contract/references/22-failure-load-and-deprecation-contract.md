@@ -280,12 +280,6 @@ fleet-wide value exists, because the harm of an old answer differs between servi
 
 Authorization decisions at the gateway have no freshness budget here; the gateway rules above govern them.
 
-Entitlement API:
-
-- An `effective-access` hit makes no PostgreSQL query and is served before the admission gates.
-- A process without Redis and the bootstrap seed flush nothing, so the TTL bounds their delay.
-- The decision record is `entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
-
 ## Concurrency and load
 
 ### Bounded connection pool

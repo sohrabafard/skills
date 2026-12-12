@@ -125,7 +125,8 @@ A cached answer without tags has its row in *Key templates*.
 
 **`entitlement-api`.** Every key starts with `entitlement-api:<env>:<project_id>:`. Source:
 `internal/cache/redis/tag_cache.go`. The service documents its own cache behaviour in
-`entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`.
+`entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`; the decision record is
+`entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
 
 | Answer | Key after the prefix | Why it is cached | Allowed delay | TTL | Tags stored | Status |
 |---|---|---|---|---|---|---|
