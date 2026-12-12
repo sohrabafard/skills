@@ -14,9 +14,9 @@ and nobody discovers it until an incident.
 This file is the one place in the fleet that states an environment key name and a default for a **data-store**
 knob. Every other platform value — request deadlines, outbound HTTP timeouts, retry budgets, page sizes,
 application pool ceilings — lives in `alaa-services-contract`
-`references/22-failure-load-and-deprecation-contract.md` (`/alaa-services-contract`, `$alaa-services-contract`).
+`references/22-failure-load-and-deprecation-contract.md` (`/alaa-services-contract`).
 Why a timeout, retry, backoff, breaker, backpressure, or degradation mechanism exists at all, and how to shape it,
-is `/alaa-reliability-sla` (`$alaa-reliability-sla`). This file states keys and defaults only.
+is `/alaa-reliability-sla`. This file states keys and defaults only.
 
 ## The data-store keys and their defaults
 
@@ -30,7 +30,7 @@ is `/alaa-reliability-sla` (`$alaa-reliability-sla`). This file states keys and 
 | `PG_LOCK_TIMEOUT` | `3s` | absent | file a kit change request |
 | `PG_IDLE_IN_TX_TIMEOUT` | `10s` | absent | file a kit change request |
 
-A change request goes through `/alaa-go-chi-development` (`$alaa-go-chi-development`)
+A change request goes through `/alaa-go-chi-development`
 `references/20-change-request-workflow.md`. Do not add a local `replace` directive, a service-local Redis client,
 or a service-local pool constructor to work around a missing key. Reason: the kit owns one timeout policy for the
 whole fleet so that a single incident review can change every service at once, and a service-local copy is
@@ -104,7 +104,7 @@ budget in any case.
 - `outboxkit` has no publish timeout, no attempt counter, no backoff, and no quarantine.
   `outboxkit/relay.go:100-109` retries a failing publish forever on the tick loop. The additions that would change
   this (`OUTBOX_PUBLISH_TIMEOUT`, `OUTBOX_MAX_CONCURRENCY`, and the rest) are absent from code. Relay behaviour,
-  DLQ, and replay belong to `/alaa-async-messaging` (`$alaa-async-messaging`); what this file records is that the
+  DLQ, and replay belong to `/alaa-async-messaging`; what this file records is that the
   knobs do not exist, so no service may be configured as though they do.
 
 ## Cache tags have no kit surface

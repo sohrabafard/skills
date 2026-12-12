@@ -123,9 +123,9 @@ id that no longer exists, so no read accepts it.
   admission and concurrency bounds, with one load in flight for each key in each process.
 - A request that joins a load already in flight can receive an answer read before a flush that came earlier than the
   request. The store stays fenced; only the joined requests see that answer.
-- Every entry has a positive TTL counted from the start of the read. Cut it at the next moment the data changes by time
-  alone, unless `/alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md` records an owner
-  exception for that answer.
+- Every entry has a positive, runtime-configurable TTL counted from the start of the read. Cut it at the next moment the
+  data changes by time alone, unless `/alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md` records an owner exception for that answer.
 - Everything that changes the answer is in the entry key: project, user or requester, roles, location, permissions,
   filters and page.
 - The project and the actor come only from the verified gateway context, with the guest exception that
@@ -150,10 +150,12 @@ forms until the last old process stops.
 `/alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`, section *Freshness of cached
 answers*, owns the freshness budget and who may use it. The entry TTL decides how the flush is delivered:
 
-- **TTL inside the budget:** a best-effort flush after the commit is enough. A lost flush leaves the answer stale for at
-  most the TTL.
-- **Longer TTL:** record the invalidation in the source transaction and deliver it with retry until it succeeds. A
-  generation that the source transaction writes and that every read verifies also satisfies this rule.
+- **TTL inside the budget:** a best-effort flush after the commit is enough. A failed flush never fails the committed
+  write. A lost flush leaves the answer stale for at most the TTL.
+- **Longer TTL:** record the invalidation in the source transaction and deliver it with retry until it succeeds.
+  Prove the budget even with relay lag, Redis recovery and concurrent fills: a Redis failover or restore can bring back a
+  deleted tag id, and only the TTL then bounds the stale answer. A generation that the source transaction writes and that
+  every read verifies also satisfies this rule.
 
 ### Not cache
 

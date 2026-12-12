@@ -267,27 +267,17 @@ across the three services:
 
 ### Freshness of cached answers
 
-This section owns the freshness budget of every service. `/alaa-data-layer`
-`references/40-redis-verification-and-anti-patterns.md`, section *Cache tags*, owns how an answer is invalidated.
+The freshness budget is 60 seconds, in every service. A cached answer may show data up to 60 seconds after a source
+change, including a grant revocation or expiry, only when the owner of the service has classified every consumer of that
+answer and documented the budget. Without that classification no delay is approved. Authorization decisions at the
+gateway do not use this budget; the gateway rules above govern them.
 
-The budget is 60 seconds. An educational display or diagnostic read model may show data up to 60 seconds after a
-source change, including a grant revocation or expiry, when its owner has classified every
-consumer and documented that freshness budget. Without that classification no delay is approved. Keep the gateway
-authorization rules above.
+When an entry's TTL is 60 seconds or less, a best-effort flush after the commit is enough. A longer TTL needs the durable
+delivery or the verified generation in `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`,
+section *Cache tags*. That section owns how an answer is stored, flushed and proven.
 
-Every entry keeps a positive, runtime-configurable TTL, counted from the start of the read that filled it. The TTL
-decides how its invalidation is delivered:
-
-- **60 seconds or less:** a best-effort flush after the commit is enough. A failed flush never fails the write. A lost
-  flush leaves the answer stale for at most the TTL.
-- **More than 60 seconds:** record the invalidation durably in the source transaction, and deliver it to Redis after the
-  commit with retry until it succeeds. Prove the budget even with relay lag, Redis recovery and concurrent fills. A
-  generation that the source transaction updates and every read verifies also satisfies this rule. Content course
-  summaries may retain entries for up to one hour under that condition, with invalidation covering every write that
-  affects the summary.
-
-In both cases, scope the invalidation to what changed, fence fills that started before it, and cut the TTL at the next
-scheduled change, such as an expiry, when it changes the result.
+Content course summaries may retain entries for up to one hour, because the read path verifies a generation updated in the
+source transaction, and the invalidation covers every write that affects the summary.
 
 Entitlement API (owner decisions, 2026-12-08 and 2026-12-12):
 
