@@ -121,26 +121,26 @@ write path in that service:
 - **The answer has no row:** decide first whether it is worth caching, then add the row with the code. *Allowed delay* is
   the freshness budget of that cache (`22-failure-load-and-deprecation-contract.md`, *Freshness of cached answers*).
 
-A cached answer without tags has its row in *Key templates*.
+Write each key template in full, so that a search for a key finds its row. A cached answer without tags has its row in
+*Key templates*.
 
-**`entitlement-api`.** Every key starts with `entitlement-api:<env>:<project_id>:`. Source:
-`internal/cache/redis/tag_cache.go`. The service documents its own cache behaviour in
+**`entitlement-api`.** Source: `internal/cache/redis/tag_cache.go`. The service documents its own cache behaviour in
 `entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`; the decision record is
 `entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
 
-| Answer | Key after the prefix | Why it is cached | Allowed delay | TTL | Tags stored | Status |
+| Answer | Key template | Why it is cached | Allowed delay | TTL | Tags stored | Status |
 |---|---|---|---|---|---|---|
-| Effective access: the objects a user can reach | `effective:<question_hmac>:v3` | The signed-in course list on the homepage reads it after each login | 60 s; none at a grant's `valid_from` or `valid_until` | `EFFECTIVE_ACCESS_CACHE_TTL`, 60 s, cut at the next validity boundary and at the cursor expiry | One `principal-<type>` for each principal of the request; also `project-grants` on a page with a cursor | live |
-| Explain by user: why a user has access | `explain-user:<question_hmac>:v3` | An administrator's diagnostic query that is heavy on PostgreSQL | 60 s, also at `valid_from` and `valid_until` (owner, 2026-12-12) | `EXPLAIN_CACHE_TTL`, 60 s; empty answer `EXPLAIN_NEGATIVE_CACHE_TTL`, 15 s | One `principal-<type>` for each principal of the subject | live |
-| Explain by object: who has access to an object | `explain-object:<question_hmac>:v3` | As above | As above | As above | `object-project`, and one `object-<type>` for the object and each of its ancestors | live |
+| Effective access: the objects a user can reach | `entitlement-api:<env>:<project_id>:effective:<question_hmac>:v3` | The signed-in course list on the homepage reads it after each login | 60 s; none at a grant's `valid_from` or `valid_until` | `EFFECTIVE_ACCESS_CACHE_TTL`, 60 s, cut at the next validity boundary and at the cursor expiry | One `principal-<type>` for each principal of the request; also `project-grants` on a page with a cursor | live |
+| Explain by user: why a user has access | `entitlement-api:<env>:<project_id>:explain-user:<question_hmac>:v3` | An administrator's diagnostic query that is heavy on PostgreSQL | 60 s, also at `valid_from` and `valid_until` (owner, 2026-12-12) | `EXPLAIN_CACHE_TTL`, 60 s; empty answer `EXPLAIN_NEGATIVE_CACHE_TTL`, 15 s | One `principal-<type>` for each principal of the subject | live |
+| Explain by object: who has access to an object | `entitlement-api:<env>:<project_id>:explain-object:<question_hmac>:v3` | As above | As above | As above | `object-project`, and one `object-<type>` for the object and each of its ancestors | live |
 
-| Tag kind | Names | Flushed after the commit of |
+Tag key template: `entitlement-api:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1`, TTL 3600 s.
+
+| `<kind>` | Names | Flushed after the commit of |
 |---|---|---|
 | `principal-user`, `principal-role` (both by digest), `principal-country`, `principal-ostan`, `principal-shahrestan`, `principal-bakhsh`, `principal-shahr`, `principal-shobe`, `principal-school` | The user, role or region that a grant is given to | Each change of a grant to that principal. A change that moves a grant flushes the old and the new principal |
 | `object-project`, `object-course`, `object-set`, `object-content` | The object that a grant is given on | Each change of a grant on that object or of the object's stored ancestors, for the old and the new object |
 | `project-grants`, `<tag_id>` `all` | Every grant of the project | Each grant change in the project. `object-project` is separate: it covers only grants on the project object |
-
-Tag TTL: 3600 s.
 
 ### Effective prefix per Laravel service
 
@@ -158,6 +158,8 @@ their own logical database or instance.
 | `assessment-service` | 1 (`config/database.php:100`) | `assessment-service-database-` (`:79`) | store `array` (`.env.example:23`) | not read |
 
 ### Key templates
+
+Every registered key that is not in *Cached answers* above. The keys of `entitlement-api` are all in that section.
 
 | Current template | Source | Purpose | TTL | Invalidation | Status and target |
 |---|---|---|---|---|---|
