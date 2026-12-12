@@ -43,6 +43,44 @@ key written:         content:production:<a project_id>:course:12:v1
 template registered: content:<env>:<project_id>:course:<course_id>:v1
 ```
 
+## Cache tag keys
+
+`/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md` owns what a cache tag is and the order of
+read, fill and flush. This section owns the key, the value and the digest (decided 2026-12-12 for the cache tag design
+that the owner approved on that day).
+
+```text
+<app>:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1
+```
+
+- **`<kind>`** names the type of thing an answer depends on. Each service has a closed list of kinds, and its registry
+  row holds that list. Two dependencies that different writes flush never share a kind.
+- **`<tag_id>`** takes exactly one of three forms:
+  - the id in clear, when it is a canonical lowercase UUID or a positive decimal integer and does not identify a
+    person;
+  - the digest below, for every other id, which includes every user id and every free-text key such as a role name;
+  - the literal `all`, when the tag covers every record of its kind in the project.
+- **Digest.** Lowercase hexadecimal HMAC-SHA256, 64 characters, over four fields in this order: the literal
+  `cache-tag`, `<project_id>`, `<kind>`, and the canonical id. Before each field, write its byte length as a
+  big-endian unsigned 32-bit integer, then the UTF-8 bytes. The HMAC key is a service secret of at least 32 bytes. Every process that fills
+  or flushes the tag uses the same key. An existing service HMAC key is allowed, because the first field separates
+  the uses.
+- **A tag with no project** omits the `<project_id>` segment, and its digest takes an empty `<project_id>` field.
+- **Value.** 128 bits from a cryptographic random source, as 32 lowercase hexadecimal characters. Any other value is a
+  miss.
+- **TTL.** The registry row states one finite TTL for the tag, at least as long as the longest TTL of an entry that
+  stores the tag.
+
+Test vector for the digest, which every implementation asserts. The HMAC key is the 32 ASCII bytes
+`0123456789abcdef0123456789abcdef`:
+
+```text
+project_id  01890000-0000-7000-8000-000000000001
+kind        principal-user
+id          01890000-0000-7000-8000-000000000002
+digest      93d97fbb2e7ea1cf9a4631bb90a6ececb20d10966e7dd2903fd57b7023acdb98
+```
+
 ## Key rules
 
 - **No PII or secret.** A key never holds a value the never-log list in
@@ -85,11 +123,16 @@ their own logical database or instance.
 
 | Current template | Source | Purpose | TTL | Invalidation | Status and target |
 |---|---|---|---|---|---|
-| `entitlement:explain-object:v2:<project_id>:<project_version>:<request_hash>` | entitlement-api `internal/domain/explain/service.go:28,101` | Explain-object result | `EXPLAIN_CACHE_TTL` 60 s; empty result `EXPLAIN_NEGATIVE_CACHE_TTL` 15 s (`internal/config/config.go:24-25`) | None in code; keys embed the project version | gap: `entitlement-api:<env>:<project_id>:explain-object:<project_version>:<request_hash>:v1` |
-| `entitlement:explain-user:v2:<project_id>:<project_version>:<request_hash>` | same file `:29,150` | Explain-user result | as above | as above | gap: `entitlement-api:<env>:<project_id>:explain-user:<project_version>:<request_hash>:v1` |
-| `entitlement:effective:v2:<project_id>:<project_version>:<scope>:<subject_hash>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:<cursor_part>` | entitlement-api `internal/effectiveaccess/service.go:458-467` | Effective-access page | min(`EFFECTIVE_ACCESS_CACHE_TTL` 60 s less the time since the snapshot read start, cursor expiry, next validity boundary) (`:372-381`, `:469-483`) | None in code; the key embeds the project version, and a hit requires it to equal the grant-version mirror below | gap: `entitlement-api:<env>:<project_id>:effective:<project_version>:...:v2` |
-| `entitlement-api:<env>:<project_id>:effective-first:<scope>:<subject_hmac>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:v1` | entitlement-api `internal/effectiveaccess/first_page_cache.go:45-52` | API self-effective course first page, limit 100 | `EFFECTIVE_ACCESS_CACHE_TTL` (default 60 s) counted from the snapshot read start, capped at cursor expiry and the next grant validity boundary | Served only when the cached snapshot version equals the grant-version mirror below; no PostgreSQL query. TTL removes expired values. | live |
-| `entitlement-api:<env>:<project_id>:grant-version:v1` (`<env>` is `APP_ENV`) | entitlement-api `internal/cache/redis/grant_versions.go`; writers `internal/domain/grants/service.go` (`PublishCommittedVersion`, after each grant-mutation commit) and `internal/effectiveaccess/service.go` (`Query`, seed on a full read); reader `Service.Lookup` in the same file; owner decision 2026-12-08 (`entitlement-api: docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`) | Redis mirror of the project's committed `grant_project_versions` value; every effective-access cache hit is checked against it | 24 h (`GrantVersionTTL`); an equal publish refreshes it | Compare-and-set-max Lua script: raised, never lowered. Publish is best-effort, with no retry; expiry, eviction or a Redis error is a miss, and the next full read seeds it | live |
+| `entitlement:explain-object:v2:<project_id>:<project_version>:<request_hash>` | entitlement-api `internal/domain/explain/service.go:28,101` | Explain-object result | `EXPLAIN_CACHE_TTL` 60 s; empty result `EXPLAIN_NEGATIVE_CACHE_TTL` 15 s (`internal/config/config.go:24-25`) | None in code; keys embed the project version | gap: replaced by the planned `explain-object` row below |
+| `entitlement:explain-user:v2:<project_id>:<project_version>:<request_hash>` | same file `:29,150` | Explain-user result | as above | as above | gap: replaced by the planned `explain-user` row below |
+| `entitlement:effective:v2:<project_id>:<project_version>:<scope>:<subject_hash>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:<cursor_part>` | entitlement-api `internal/effectiveaccess/service.go:458-467` | Effective-access page | min(`EFFECTIVE_ACCESS_CACHE_TTL` 60 s less the time since the snapshot read start, cursor expiry, next validity boundary) (`:372-381`, `:469-483`) | None in code; the key embeds the project version, and a hit requires it to equal the grant-version mirror below | gap: replaced by the planned `effective` row below |
+| `entitlement-api:<env>:<project_id>:effective-first:<scope>:<subject_hmac>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:v1` | entitlement-api `internal/effectiveaccess/first_page_cache.go:45-52` | API self-effective course first page, limit 100 | `EFFECTIVE_ACCESS_CACHE_TTL` (default 60 s) counted from the snapshot read start, capped at cursor expiry and the next grant validity boundary | Served only when the cached snapshot version equals the grant-version mirror below; no PostgreSQL query. TTL removes expired values. | live; replaced by the planned `effective-first` `v2` row below |
+| `entitlement-api:<env>:<project_id>:grant-version:v1` (`<env>` is `APP_ENV`) | entitlement-api `internal/cache/redis/grant_versions.go`; writers `internal/domain/grants/service.go` (`PublishCommittedVersion`, after each grant-mutation commit) and `internal/effectiveaccess/service.go` (`Query`, seed on a full read); reader `Service.Lookup` in the same file; owner decision 2026-12-08 (`entitlement-api: docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`) | Redis mirror of the project's committed `grant_project_versions` value; every effective-access cache hit is checked against it | 24 h (`GrantVersionTTL`); an equal publish refreshes it | Compare-and-set-max Lua script: raised, never lowered. Publish is best-effort, with no retry; expiry, eviction or a Redis error is a miss, and the next full read seeds it | live; retired when no reader of it is left after the planned tag rows below are in code |
+| `entitlement-api:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1`. `<kind>` is `principal-user`, `principal-role`, `principal-country`, `principal-ostan`, `principal-shahrestan`, `principal-bakhsh`, `principal-shahr`, `principal-shobe`, `principal-school`, `object-project`, `object-course`, `object-set`, `object-content` or `project-grants` | entitlement-api; section *Cache tag keys* above | Cache tags. `principal-<type>` and `object-<type>` name the principal and the object of a grant. `principal-user` and `principal-role` use the digest; every other `principal-` and `object-` kind uses the id in clear. `project-grants` has the `<tag_id>` `all` and covers every grant of the project; `object-project` covers only grants on the project object, so the two never share a key | 3600 s | Deleted after the commit of each write that changes a grant or the object context of a grant: the tags of the old and the new principal and object, and `project-grants` on every such write | planned |
+| `entitlement-api:<env>:<project_id>:effective-first:<scope>:<subject_hmac>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:v2` | entitlement-api | API self-effective course first page, limit 100 | min(`EFFECTIVE_ACCESS_CACHE_TTL` 60 s counted from before the PostgreSQL read, cursor expiry, next grant validity boundary) | Cache tags: one `principal-<type>` tag for each principal of the request; also `project-grants` when the page has a next page or is a continuation page | planned |
+| `entitlement-api:<env>:<project_id>:effective:<scope>:<subject_hmac>:<registry_version>:<enumeration_basis>:<filter_hash>:<limit>:<cursor_part>:v3` (`<subject_hmac>` as in `effective-first`; `<cursor_part>` is `first` or the SHA-256 of the signed cursor) | entitlement-api | Every other effective-access page | as above | as above | planned |
+| `entitlement-api:<env>:<project_id>:explain-object:<question_hmac>:v3` (`<question_hmac>` is the HMAC-SHA256, 64 lowercase hexadecimal characters, over two length-prefixed fields as in the tag digest: the literal `explain-object`, then the JSON of the normalized question, which includes the requester and excludes the request and trace ids. It is keyed because the question holds user ids) | entitlement-api | Explain-object result | `EXPLAIN_CACHE_TTL` 60 s; empty result `EXPLAIN_NEGATIVE_CACHE_TTL` 15 s; both counted from before the PostgreSQL read | Cache tags: `object-project`, and one `object-<type>` tag for the object and for each course, set or content ancestor | planned |
+| `entitlement-api:<env>:<project_id>:explain-user:<question_hmac>:v3` (`<question_hmac>` as above, with the literal `explain-user`) | entitlement-api | Explain-user result | as above | Cache tags: one `principal-<type>` tag for each principal of the request | planned |
 | `wa-api:<env>:<project_id>:reports:<route>:<sha256>:v1` | wa `wa-api/internal/infrastructure/httpapi/reportcache.go` | One authorized `/api/v1/reports` answer for a preset period or for today; `<sha256>` covers the caller's scopes and every answer-changing input. Member routes, custom periods and failed, degraded or timed-out answers are never stored. `<app>` is `wa-api`, the workload, although the service is `wa` | `WA_API_REPORT_CACHE_TTL_PRESETS` (default 60 m) for the 7, 30 and 90 day presets; `WA_API_REPORT_CACHE_TTL_TODAY` (default 60 s); each within 1 s to 24 h or boot fails | TTL only | live |
 | `news:corpus:v2:<project_id>:<corpus_version>` | news `internal/infrastructure/rediscache/corpus.go:183-184` | Published corpus | `NEWS_CORPUS_CACHE_TTL`, default 15 s (`corpus.go:69-70`) | Version shard bump | gap: `news:<env>:<project_id>:corpus:<corpus_version>:v2` |
 | `news:corpus:s<shard>:version` | news `internal/application/port/ports.go:51-60` | Corpus version counter, 16 shards | none: persistent by kit design | `INCR` post-commit on every write | gap: no TTL; target `news:<env>:corpus:s<shard>:version` (the kit requires the `:version` suffix, alaa-go-chi `rediskit/invalidator.go:23`) |
@@ -150,15 +193,17 @@ Register `292b831` (`entitlement-api: docs/decisions/mesh-145d79be-decision-regi
 - **D-CA-13, break-glass flush by tag.** A tag is the service name plus the tenant (`project_id`); flushing a
   tag invalidates every entry under it. In `authz-sidecar` the per-project token is the (service, tenant) tag,
   so a tenant flush is the existing project-scope clear. The global token is the whole-service tag, and a
-  whole-service flush is an operator runbook action that rotates it. The clear API has no global scope.
+  whole-service flush is an operator runbook action that rotates it. The clear API has no global scope. This
+  operator tag is not a key of section *Cache tag keys*.
 
 ## Open decisions
 
 - Persistent keys (rediskit version counters, promphp metric storage) contradict the explicit-TTL rule.
-- Whether a numeric `user_id` or a raw IP address is PII in a key is unresolved; RFC 0007 Section 5 keeps
-  the user inside an HMAC.
+- Whether a numeric `user_id` or a raw IP address is PII in a key is unresolved outside cache tags; RFC 0007
+  Section 5 and section *Cache tag keys* keep the user inside an HMAC.
 - Redis topology: one shared instance today. If a cluster is adopted, a service needing multi-key reads raises a
-  co-location request here; RFC 0007 reads switch to pipelined GETs. Until then no `{}` hash tag is allowed beyond the
+  co-location request here; RFC 0007 reads switch to pipelined GETs, and the one-`MGET`
+  read of an entry with its cache tags needs a reviewed replacement. Until then no `{}` hash tag is allowed beyond the
   exception in `Fleet bindings of the shape`.
 - Deploy creates one ACL user with a `~<app>:*` pattern so far: `wa_api` on `~wa-api:*`, limited to `GET`, `SET`,
   `EXPIRE` and `PING` (`deploy: docker-compose-dev-only-infra.yaml`, enabled by `WA_REDIS_PASSWORD`). Every other
