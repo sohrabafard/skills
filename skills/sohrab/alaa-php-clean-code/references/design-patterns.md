@@ -192,8 +192,8 @@ test the composed order.
 ### Laravel application
 - Implement the same interface as the wrapped class; take it as the first constructor argument.
 - Compose in the service provider binding (closure that builds inner + decorator); callers keep depending on the interface and never know the decorator exists.
-- Cache decorators delegate reads through `Cache::remember`/`flexible` and invalidate on writes right after delegating; on cache-store failure they call the inner implementation directly so a Redis outage never becomes a request failure.
-- Key design, TTL, and invalidation come from `/alaa-data-layer`, `references/50-redis-laravel-octane.md` — which also owns the "Step 0 — repository-pattern gate" that must pass before any cache decorator is added. The decorator seam in the layer flow is defined by `/alaa-laravel-architecture`.
+- A cache decorator reads through the tag cache port and passes writes to the inner implementation unchanged. It never flushes: the service raises an event, and one cache listener flushes after the commit. Reason: a flush inside the write can run before the commit, and it does not stop a late store of the old answer. On a Redis failure the read runs the inner implementation, so a Redis outage never becomes a request failure.
+- Key design, TTL, and invalidation come from `/alaa-data-layer`, `references/50-redis-laravel-octane.md`, which holds the port, the event and the listener. It also owns the "Step 0 — repository-pattern gate" that must pass before any cache decorator is added. The decorator seam in the layer flow is defined by `/alaa-laravel-architecture`.
 
 ### Good defaults
 - One concern per decorator; stack two small decorators rather than writing one mixed one.
@@ -353,7 +353,7 @@ components, that is Mediator.
 
 ### Use when
 - A model lifecycle event should trigger organized side effects.
-- Audit logs, cache invalidation, slug generation, cleanup, or related record maintenance belongs outside the controller.
+- Audit logs, slug generation, cleanup, or related record maintenance belongs outside the controller.
 - The side effect is tightly related to the model event and not a full business workflow.
 
 ### Laravel application
@@ -369,6 +369,7 @@ components, that is Mediator.
 
 ### Anti-patterns
 - Hiding major business workflows in model events.
+- Invalidating a cached answer from a model observer. A query-builder `update()` or `delete()` fires no model event, so that write flushes nothing. Raise an explicit domain event in the service; `alaa-data-layer references/50-redis-laravel-octane.md` holds the flow.
 - Performing slow external IO synchronously in a model observer.
 - Depending on request/auth/tenant globals inside observers instead of explicit context.
 
