@@ -40,7 +40,7 @@ Caching attaches at the repository seam and nowhere else.
 ## Cache tags in Go
 
 `40-redis-verification-and-anti-patterns.md`, section *Cache tags*, owns the rule. The Redis adapter of the service decides
-who implements it. The kit facts here were read from `alaa-go-chi` v1.33.0 on 2026-12-12.
+who implements it. The kit facts in this section were read from `alaa-go-chi` v1.33.0 on 2026-12-12.
 
 - **`rediskit` v1.33.0 or later:** use `rediskit.Tags` and `rediskit.TaggedRead`. Write no tag code, and put no
   `singleflight`, retry or second client around them. Before you wire a read or a flush, read

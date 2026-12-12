@@ -23,10 +23,10 @@ The gate detects the mechanical form of five boundary defects. It does not hold 
 
 A green gate is a floor, not a proof. It reads text, so it cannot see:
 
-- **an event emitted before commit** — ordering is a runtime property; only a test that rolls back and asserts no event was published proves it;
+- **an event emitted before commit** — ordering is a runtime property; only a test that rolls back and asserts no event was published proves it. The cache event that `references/30-events-and-outbox-seam.md` excepts is no finding;
 - **a stale cache** — it finds the bypassing write that causes staleness, not the staleness;
 - **an envelope that conforms in shape but carries the wrong code** — names are `/alaa-services-contract`'s (`$alaa-services-contract`) and its own `jq` observable checks them against saved examples;
-- **a raw array crossing a boundary** — a typed signature is checkable, but only by a static analyser at the repository's configured level, which `/alaa-cicd-laravel-postgres` (`$alaa-cicd-laravel-postgres`) owns;
+- **a raw array crossing a boundary** — a typed signature is checkable, but only by a static analyser at the repository's configured level, which `/alaa-cicd-laravel-postgres` owns;
 - **indirection** — a Controller calling a helper that queries, or a provider whose I/O sits inside a class it constructs.
 
 Treating exit 0 as "the architecture is correct" is the one way this gate makes things worse.
@@ -43,7 +43,7 @@ A waiver with an empty reason exits 2, because an exception an agent can grant i
 
 ## Wiring it
 
-Run it as its own pipeline stage, before the test stage, so a boundary defect fails in seconds rather than after the suite. Stage definition, caching, and release gating belong to `/alaa-cicd-laravel-postgres` (`$alaa-cicd-laravel-postgres`).
+Run it as its own pipeline stage, before the test stage, so a boundary defect fails in seconds rather than after the suite. Stage definition, caching, and release gating belong to `/alaa-cicd-laravel-postgres`.
 
 ## Done, for a change that touches a layer boundary
 
@@ -55,7 +55,7 @@ All four hold. Report the gate's exit code you observed, not the one you expect.
 
 - a route added or changed carries a test asserting the response's envelope keys and asserting that no internal identifier appears anywhere in the body — it must fail against an implementation that serializes the model;
 - a repository interface added or changed carries a test written **against the interface**, not the concrete class, so the store implementation and a cache decorator are both substitutable — a test naming the concrete class passes while the seam does not exist;
-- an event whose ordering matters carries a test that rolls the transaction back and asserts nothing was published — it must fail against an implementation that emits before commit.
+- an event whose ordering matters carries a test that rolls the transaction back and asserts nothing was published — it must fail against an implementation that emits before commit. For the cache event that `references/30-events-and-outbox-seam.md` excepts, the test asserts that nothing was flushed.
 
 **3. The surfaces are observable.** Every surface in `references/60-telemetry-surfaces.md` that this change added or moved emits its signal.
 
