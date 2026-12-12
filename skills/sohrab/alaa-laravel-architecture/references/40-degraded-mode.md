@@ -28,7 +28,7 @@ The store implementation's failure surfaces at the repository interface. Nothing
 
 ### Redis, or whatever backs the cache, is unreachable
 
-- **The failure is caught at the cache seam and nowhere above it.** On a read, the `TagCache` implementation that the decorator calls catches it, runs the inner repository, and the request proceeds. On a flush, the cache listener catches it, because the write is already committed. This is the whole reason the seam is where `references/20-composition-and-boot.md` puts it.
+- **The failure is caught at the cache seam and nowhere above it.** The `CacheTags` package that the decorator and the listener call catches it. On a read, it runs the inner repository and the request proceeds. On a flush, it logs the failure, because the write is already committed. This is the whole reason the seam is where `references/20-composition-and-boot.md` puts it.
 - No Service, Controller, or Resource carries a branch on cache availability, because a branch there is a second degraded behaviour that no test covers.
 - The bound on origin load during a cache outage, and the fallback's own policy, are `alaa-data-layer references/50-redis-laravel-octane.md`'s "Degraded mode" section; the request remains inside the deadline in the contract file.
 - Every fallback taken emits the signal in `references/60-telemetry-surfaces.md`. A cache outage that produces correct-looking responses and no signal is invisible until the bill or the latency graph shows it.

@@ -50,10 +50,9 @@ for the repository policy and the decorator pattern. Add caching afterwards.
   worker-recycle reconnect. How many retries and how much backoff is
   `/alaa-reliability-sla` `references/20-retries.md` for the doctrine, and `alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md` for the values.
-- Generate a new tag id for each attempt of the `SET NX` that creates a cache tag, whatever the client settings are. In
-  laravel/framework 13.46.0, `Connection::isRetryable` does not resend a `SET` that has options, but `command_retries`
-  above zero does (read 2026-12-12). Whether phpredis `max_retries` resends it is not verified. Keep `command_retries` at
-  zero, and prove the `max_retries` behaviour or set it to zero, on the connection that creates tags.
+- **Cache tags use a Redis connection of their own.** `alaa/cache-tags-laravel` refuses a connection whose client, prefix,
+  timeouts, retries, persistence, serializer or compression differ from the ones it requires. Take every setting of that
+  connection from its `docs/readme/10-install-and-configure.md`, never from this list.
 - Set explicit `timeout` (connect) and `read_timeout`; the driver defaults are far longer than any request budget.
   The values are the contract file's.
 - Use **separate Redis connections**, and separate logical databases or instances, for cache, sessions, queues, and
@@ -78,51 +77,23 @@ moving the read into a `booting` callback or catching its failure still performs
 
 ## Where cache logic lives — a decorator over the repository
 
-The caching seam is a decorator implementing the same repository interface:
+The caching seam is a decorator that implements the same repository interface, for example `CachedCommentRepository`
+around `PostgresCommentRepository`. The provider binds it in place of the inner repository, so callers stay unchanged;
+`/alaa-laravel-architecture` `references/20-composition-and-boot.md` shows the binding.
 
-```php
-final class CachedCommentRepository implements CommentRepositoryInterface
-{
-    public function __construct(
-        private readonly CommentRepositoryInterface $inner, // PostgresCommentRepository
-        private readonly TagCache $cache,
-        private readonly CommentCacheKeys $keys, // builds registered entry and tag keys
-        private readonly int $ttlSeconds,        // from configuration
-    ) {}
+For an answer that a write can change, the decorator calls `CacheTags::remember` of the package `alaa/cache-tags-laravel`.
+The package implements the two operations of `40-redis-verification-and-anti-patterns.md`, section *Cache tags*, so a
+service writes no tag code. When the service does not have the package, propose the dependency and never write a substitute.
+The statements about it in this file were read at v0.1.0 on 2026-12-12. Its documents own the API:
 
-    public function findByPublicId(string $projectId, string $publicId): ?CommentDto
-    {
-        return $this->cache->remember(
-            $this->keys->comment($projectId, $publicId),
-            tags: [$this->keys->commentTag($projectId, $publicId)],
-            ttlSeconds: $this->ttlSeconds,
-            load: fn () => $this->inner->findByPublicId($projectId, $publicId),
-        );
-    }
-
-    public function update(CommentDto $dto): void
-    {
-        $this->inner->update($dto); // no flush here; the listener owns it
-    }
-}
-```
-
-`TagCache` is the port for the two operations in `40-redis-verification-and-anti-patterns.md`, section *Cache tags*. No
-shared Laravel package implements it yet (2026-12-12). Until one exists, the service implements the port once, for all
-its repositories.
-
-Bind it in the provider so callers stay unchanged:
-
-```php
-$this->app->bind(CommentRepositoryInterface::class, function ($app) {
-    return new CachedCommentRepository(
-        $app->make(PostgresCommentRepository::class),
-        $app->make(TagCache::class),
-        $app->make(CommentCacheKeys::class),
-        config('comment.cache_ttl_seconds'),
-    );
-});
-```
+| You are about to | Read in the package, under `vendor/alaa/cache-tags-laravel/` |
+|---|---|
+| install it, or set its Redis connection, digest key or tag TTL | `docs/readme/10-install-and-configure.md` |
+| write a decorator method that caches an answer | `docs/readme/20-cache-an-answer.md` |
+| choose the tags of an answer | `docs/readme/30-choose-the-tags.md` |
+| flush after a write or in a message consumer | `docs/readme/40-flush-after-a-write.md` |
+| test a write path, a rollback or the late-write race | `docs/readme/50-test-a-service.md` |
+| explain a log record, a Redis failure or an answer that stays old | `docs/errors-events-observability.md` |
 
 Rules:
 
@@ -130,18 +101,16 @@ Rules:
 - A write method writes to the database and touches no cache key. The listener in *Invalidation and flush discipline*
   flushes.
 - Key shape follows `40-redis-verification-and-anti-patterns.md`.
-- The degraded mode lives in the `TagCache` implementation: when Redis throws, it runs `load` and stores nothing.
-- `TagCache::remember` runs `load` and stores nothing while the connection has an open transaction
-  (`DB::transactionLevel() > 0`), because the read can then see uncommitted or older data. On a connection with a read
-  replica, `load` reads from the write connection.
+- `CacheTags::remember` neither reads nor fills the cache inside an open transaction. It cannot see a read replica: on a
+  connection that has one, `load` reads from the write connection.
 
 ## Cache-aside and stampede control
 
-- Default read: `TagCache::remember` inside the decorator. `Cache::remember` and `Cache::flexible` compare no tag id, so
-  use them only for an answer that no write invalidates before its TTL.
+- Default read: `CacheTags::remember` inside the decorator, with no lock around it. `Cache::remember` and
+  `Cache::flexible` compare no tag id, so use them only for an answer that no write invalidates before its TTL.
 - Hot keys of that kind with tolerable staleness: `Cache::flexible(key, [fresh, stale], fn)` serves stale inside the
   window and refreshes after the response, which removes the synchronous recompute storm.
-- Must-be-fresh expensive keys: dogpile control with `Cache::lock("build:{key}", ttl)->block(...)` or
+- Must-be-fresh expensive keys without tags: dogpile control with `Cache::lock("build:{key}", ttl)->block(...)` or
   `Cache::withoutOverlapping(...)`; losers wait or serve the previous value.
 - Same-request re-reads: `Cache::memo()`, a per-request memo that resets per Octane request.
 - Spread the expiry of wide fan-out keys with jitter; the jitter value belongs to `alaa-services-contract`
@@ -173,43 +142,20 @@ Unlike the Go lane, a Laravel service may use Redis for processing primitives, u
 Invalidate precisely and on events; never flush globally. The policy is in
 `40-redis-verification-and-anti-patterns.md`; the Laravel mechanics are:
 
-- The service raises one domain event for each write that changes a cached answer. The event implements
-  `ShouldDispatchAfterCommit`, so Laravel delivers it after the commit and drops it on a rollback.
-- One listener maps the event to tags and flushes them. It stays synchronous and catches its own Redis error, because the
-  write is already committed and must not fail.
-- Laravel drops the event when the commit itself throws, and the outcome is then unknown. When the closure finished and
-  the outermost `DB::transaction` threw, raise the event again outside the transaction, then rethrow.
-- Raise the event explicitly in the service. A query-builder `update()` or `delete()` fires no Eloquent model event.
-
-```php
-final readonly class CommentChanged implements ShouldDispatchAfterCommit
-{
-    public function __construct(public string $projectId, public string $publicId) {}
-}
-
-final readonly class FlushCommentCache
-{
-    public function __construct(private TagCache $cache, private CommentCacheKeys $keys) {}
-
-    public function handle(CommentChanged $event): void
-    {
-        try {
-            $this->cache->flush([$this->keys->commentTag($event->projectId, $event->publicId)]);
-        } catch (\Throwable $e) {
-            report($e); // best effort: the entry TTL bounds the stale time
-        }
-    }
-}
-
-// In the service, inside the write transaction:
-DB::transaction(function () use ($dto): void {
-    $this->comments->update($dto);
-    event(new CommentChanged($dto->projectId, $dto->publicId));
-});
-```
-
-- This best-effort listener is enough only for an entry TTL inside the freshness budget. For a longer TTL, apply the
-  *Freshness rule* of `40-redis-verification-and-anti-patterns.md`.
+- **The service raises one plain domain event inside the write transaction,** which it opens with `DB::transaction`, for
+  each write that changes a cached answer. Raise it explicitly: a query-builder `update()` or `delete()` fires no Eloquent
+  model event.
+- **One synchronous listener maps the event to tags and calls `CacheTags::flushAfterCommit`,** once for the whole
+  transaction where it can. The package flushes after the commit, and also when the outcome of the commit is unknown. A
+  rollback flushes nothing. This satisfies *Invalidation flow* of `40-redis-verification-and-anti-patterns.md`, although
+  the call itself runs while the transaction is open.
+- **Never delay that event or that listener:** no `ShouldDispatchAfterCommit`, no `ShouldHandleEventsAfterCommit` and no
+  queue. Reason: Laravel drops a delayed event when the commit throws, and a commit that did land then flushes nothing.
+  `/alaa-laravel-architecture` `references/30-events-and-outbox-seam.md` states this exception to its ordering rule.
+- **Add no `catch` around the call.** A Redis failure never throws: the package retries, logs it and leaves the write
+  committed. An invalid tag or project throws before the commit on purpose, so that the write fails.
+- The package has no durable delivery. Its flush is enough only for an entry TTL inside the freshness budget. For a longer
+  TTL, apply the *Freshness rule* of `40-redis-verification-and-anti-patterns.md`.
 - Do not: `Cache::flush()`, `FLUSHDB`, or `FLUSHALL` in production code or a deploy script. On a shared instance
   that wipes sessions, locks, and other services' data, and the cold-cache stampede that follows can take the
   database down.
@@ -234,22 +180,11 @@ fail-closed question are in `40-redis-verification-and-anti-patterns.md`; below 
      service's runbook, or keep sessions on another store.
    - Queues on Redis: producers throw on dispatch. Decide per job whether the dispatch falls back to an outbox row
      or the failure surfaces. A RabbitMQ-backed service is unaffected.
-3. **Cache fallback**: the `TagCache` implementation catches a Redis or decoding error around its own cache calls and
-   runs `load` once, so a cache error never reaches the caller. Keep `load` outside the `try`: a database error is
-   not a cache error, and catching it would run the query twice.
-
-```php
-try {
-    $lookup = $this->lookup($key, $tags); // MGET, then SET NX for each missing tag
-} catch (\Throwable $e) {          // connection refused, timeout, serialization
-    report($e);                     // once per burst; emit the fallback signal
-    return $load();                 // direct DB read — the service stays up
-}
-```
-
-   A failed store after the load is caught and reported the same way, and the loaded answer is returned. The `failover`
-   store of item 1 does not fit tags: its stores hold different ids, so `TagCache` uses the Redis store directly.
-
+3. **Cache fallback**: `CacheTags::remember` runs `load` when Redis fails or a stored value is unreadable, so add no
+   fallback around it. Around any other cache read, catch a Redis or decoding error of the cache call only, report it, and
+   run the database read once. Keep that read outside the `try`: a database error is not a cache error, and catching it
+   would run the query twice. The `failover` store of item 1 does not fit tags, because its stores hold different ids; the
+   package accepts only a store with the `redis` driver.
 4. **Fail fast, not slow**: short connect and read timeouts plus phpredis retry with decorrelated jitter, so a
    hanging Redis costs milliseconds per request rather than seconds. Whether a long outage additionally warrants a
    breaker, and how to shape it, is `/alaa-reliability-sla`

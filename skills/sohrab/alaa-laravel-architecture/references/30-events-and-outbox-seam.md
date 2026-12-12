@@ -1,6 +1,6 @@
 # The event seam — where a domain event is emitted, and what carries it
 
-This skill owns two decisions and no others: **which layer emits a domain event**, and **at which moment relative to the transaction**. Delivery semantics, broker topology, retry and DLQ mechanics belong to `/alaa-async-messaging` (`$alaa-async-messaging`); retry and idempotency doctrine to `/alaa-reliability-sla` (`$alaa-reliability-sla`), with every value in `alaa-services-contract references/22-failure-load-and-deprecation-contract.md`; event and code names to `/alaa-services-contract` (`$alaa-services-contract`).
+This skill owns two decisions and no others: **which layer emits a domain event**, and **at which moment relative to the transaction**. Delivery semantics, broker topology, retry and DLQ mechanics belong to `/alaa-async-messaging`; retry and idempotency doctrine to `/alaa-reliability-sla`, with every value in `alaa-services-contract references/22-failure-load-and-deprecation-contract.md`; event and code names to `/alaa-services-contract`.
 
 ## The emission point
 
@@ -13,7 +13,9 @@ The two mechanisms that satisfy this, and no third:
 - The event row is written **inside** the business transaction and published **after** commit by a separate reader — the outbox below.
 - The dispatch is deferred to after commit by the framework's commit-aware behaviour, when the event needs no durability. That mechanism, and the connection setting behind it, are `/alaa-async-messaging`'s (`$alaa-async-messaging`) — `references/queues-best-practices.md`.
 
-Emitting with neither is an ordering defect, not a style choice.
+Emitting with neither is an ordering defect, not a style choice, with one exception.
+
+**The exception is the event that drops cached answers.** The Service raises it inside the transaction, undelayed. One synchronous listener only calls `flushAfterCommit` of `alaa/cache-tags-laravel`, which waits for the commit itself and flushes nothing after a rollback. Reason: an event that the framework delays is dropped when the commit throws, and a commit that did land would then flush nothing. The `ShouldQueue` rule under *Listeners* does not apply to this listener. Every other listener of the same event still runs after the commit: it implements `ShouldHandleEventsAfterCommit`, or is queued after the commit. `/alaa-data-layer` `references/50-redis-laravel-octane.md`, section *Invalidation and flush discipline*, owns the flush.
 
 ## Listeners
 
