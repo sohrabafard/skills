@@ -50,6 +50,10 @@ for the repository policy and the decorator pattern. Add caching afterwards.
   worker-recycle reconnect. How many retries and how much backoff is
   `/alaa-reliability-sla` `references/20-retries.md` for the doctrine, and `alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md` for the values.
+- Generate a new tag id for each attempt of the `SET NX` that creates a cache tag, whatever the client settings are. In
+  laravel/framework 13.46.0, `Connection::isRetryable` does not resend a `SET` that has options, but `command_retries`
+  above zero does (read 2026-12-12). Whether phpredis `max_retries` resends it is not verified. Keep `command_retries` at
+  zero, and prove the `max_retries` behaviour or set it to zero, on the connection that creates tags.
 - Set explicit `timeout` (connect) and `read_timeout`; the driver defaults are far longer than any request budget.
   The values are the contract file's.
 - Use **separate Redis connections**, and separate logical databases or instances, for cache, sessions, queues, and
@@ -173,6 +177,8 @@ Invalidate precisely and on events; never flush globally. The policy is in
   `ShouldDispatchAfterCommit`, so Laravel delivers it after the commit and drops it on a rollback.
 - One listener maps the event to tags and flushes them. It stays synchronous and catches its own Redis error, because the
   write is already committed and must not fail.
+- Laravel drops the event when the commit itself throws, and the outcome is then unknown. When the closure finished and
+  the outermost `DB::transaction` threw, raise the event again outside the transaction, then rethrow.
 - Raise the event explicitly in the service. A query-builder `update()` or `delete()` fires no Eloquent model event.
 
 ```php

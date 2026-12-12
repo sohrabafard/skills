@@ -57,14 +57,15 @@ type Events interface {
 
 func (s *Service) Replace(ctx context.Context, in ReplaceInput) error {
 	var event GrantChanged
-	if err := s.store.WithTx(ctx, func(ctx context.Context, q Queries) (err error) {
+	err := s.store.WithTx(ctx, func(ctx context.Context, q Queries) (err error) {
 		event, err = replaceGrant(ctx, q, in)
 		return err
-	}); err != nil {
+	})
+	if err != nil && !errors.Is(err, ErrCommitOutcomeUnknown) {
 		return err // a rollback raises nothing
 	}
 	s.events.GrantChanged(ctx, event) // after the commit, never inside WithTx
-	return nil
+	return err
 }
 
 // infrastructure: the one cache listener, connected in the composition root.
@@ -77,6 +78,10 @@ func (l *CacheListener) GrantChanged(ctx context.Context, event GrantChanged) {
 }
 ```
 
+- `WithTx` returns `ErrCommitOutcomeUnknown` when the commit got no answer, so that this case flushes too.
+- go-redis resends commands by default. `rediskit` disables that; another adapter sets `MaxRetries: -1` on the client that
+  creates tags.
+- The `singleflight` key is the entry key together with the tag ids.
 - `context.WithoutCancel` keeps the flush alive when the client disconnects after the commit. The timeout still bounds it.
 - `Events` returns no error, because a failed flush never fails a committed write. This is enough only for an entry TTL
   inside the freshness budget. For a longer TTL, apply the *Freshness rule* of
