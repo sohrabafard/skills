@@ -286,9 +286,7 @@ Entitlement API (owner decisions, 2026-12-08 and 2026-12-12):
   so the TTL bounds their delay.
 - An `effective-access` hit makes no PostgreSQL query and is served before the admission gates.
 - Exception to the TTL cut: an explain answer may be up to 60 seconds late at a grant's `valid_from` or `valid_until`.
-- This replaces the project grant version as the freshness check of a hit. Until `entitlement-api` merges Beads issue
-  `alaa-f9ok8.1.2`, its code still uses that version (`entitlement-api:
-  docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`).
+- The decision record is `entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
 
 ## Concurrency and load
 

@@ -98,10 +98,10 @@ value is a random id. The key template, the id format and the digest are `/alaa-
    stored in it equals the current id of that tag. A missing entry, a missing tag, an unreadable value and a Redis error
    are each a miss.
 2. **Fill.** Obtain the id of every tag first. For a missing tag, write a new random id with `SET NX` and an expiry, then
-   use the id that Redis holds. Then repeat the read of step 1, because the request may have waited for admission while
-   another request filled the entry. On a second miss, start the Postgres read, and start its transaction snapshot after
-   the ids were obtained too. Store the answer together with the tags and the ids obtained before the read. When one id
-   cannot be obtained, return the answer and store nothing.
+   use the id that Redis holds. Then read the entry again and compare it with those ids, because the request may have
+   waited for admission while another request filled the entry. On a second miss, start the Postgres read, and start its
+   transaction snapshot after the ids were obtained too. Store the answer together with the tags and the ids obtained
+   before the read. When one id cannot be obtained, return the answer and store nothing.
 3. **Flush.** Delete the tag keys after the Postgres commit.
 
 Reason for the order: a flush between the fill's first step and its store removes the id. The late entry then carries an
@@ -132,6 +132,9 @@ id that no longer exists, so no read accepts it.
   for that load. With the entry key alone, a request that starts after a flush joins a load that started before the
   commit and gets the old answer. When Redis gives no ids, the join key is the entry key alone; during an outage a joined
   answer can therefore be as old as the load it joined.
+- Each joined request leaves at its own deadline. It runs the load again only when the context of the request that started
+  the load ended, never because the error is a deadline error. Reason: a refused wait for a pool connection is a deadline
+  error too, and every caller would then repeat the load until its own deadline.
 - Every entry has a positive, runtime-configurable TTL counted from the start of the read. Cut it at the next moment the
   data changes by time alone, unless `/alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md` records an owner exception for that answer.
