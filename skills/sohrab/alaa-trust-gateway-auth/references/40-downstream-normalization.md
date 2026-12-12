@@ -79,6 +79,9 @@ how the response is built — belong to `/alaa-laravel-architecture` and `/alaa-
   `X-Project-Id` arrived, so it is no exception to this rule.
 - Validate the public boundary value as UUIDv7. Derive any internal numeric key from
   it inside the service and keep that key service-local.
+- When you cache an answer that depends on trusted context, read `/alaa-data-layer`
+  `references/40-redis-verification-and-anti-patterns.md`, section *Cache tags*. It decides
+  what the entry key and its tags hold and where the permission check runs.
 
 ## Anonymous and partially-trusted modes
 

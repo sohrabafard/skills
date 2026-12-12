@@ -265,39 +265,30 @@ across the three services:
   computation per cache key is in flight per instance, and later callers for the same key wait for it
   until the deadline rather than starting their own.
 
-### Freshness of educational read caches
+### Freshness of cached answers
 
-An educational display or diagnostic read model may show data up to 60 seconds after a
-source change, including a grant revocation or expiry, when its owner has classified every
-consumer and documented that freshness budget. Keep the gateway authorization rules above.
+The freshness budget is 60 seconds, in every service. A cached answer may show data up to 60 seconds after a source
+change, including a grant revocation or expiry, only when the owner of the service has classified every consumer of that
+answer and documented the budget. Without that classification no delay is approved. Authorization decisions at the
+gateway do not use this budget; the gateway rules above govern them.
 
-For an approved read model, keep a positive, runtime-configurable TTL. Record invalidation
-durably in the source transaction, and deliver it to Redis after commit with retry. Scope it
-to the affected project or catalog. Fence fills started before invalidation so a late writer
-cannot make an old value current again. Prove the freshness budget even with relay lag,
-Redis recovery, and concurrent fills. Include scheduled expiry when it changes the result.
+When an entry's TTL is 60 seconds or less, a best-effort flush after the commit is enough. A longer TTL needs the durable
+delivery or the verified generation in `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`,
+section *Cache tags*. That section owns how an answer is stored, flushed and proven.
 
-Retention can exceed the freshness budget when the read path verifies a generation updated
-in the source transaction. Content course summaries may retain entries for up to one hour
-under that condition, with invalidation covering every write that affects the summary.
+Content course summaries may retain entries for up to one hour, because the read path verifies a generation updated in the
+source transaction, and the invalidation covers every write that affects the summary.
 
-One exception to the invalidation rule (owner decision, 2026-12-08,
-`entitlement-api: docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`; contract
-`entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`): Entitlement API `effective-access`
-page-cache and first-page-cache entries. A hit makes no PostgreSQL query and is served before the admission
-gates. All four conditions hold:
+Entitlement API (owner decisions, 2026-12-08 and 2026-12-12):
 
-1. A hit requires the entry's project version to equal the per-project grant version mirrored in Redis
-   (`29-redis-key-registry.md`). A Redis error, a missing mirror or a version mismatch is a miss, never a hit.
-2. After each successful grant-mutation commit, the API raises the mirror to the committed PostgreSQL version
-   with a compare-and-set-max script. A miss reads PostgreSQL and seeds the mirror with the same script.
-   Reason: the mirror never moves backwards, so a late seed cannot make an old entry current again.
-3. The publish is best-effort: no durable record and no retry. A failed publish never fails the mutation.
-4. Bound: after a failed or absent publish, hits stay stale for at most `EFFECTIVE_ACCESS_CACHE_TTL`
-   (default `60 s`), counted from the start of the snapshot read that filled the entry. An absent publish
-   includes a process without Redis and the bootstrap seed, which publishes no version.
-
-Every other read model keeps the durable, retried invalidation above.
+- `effective-access`, `explain-by-object` and `explain-by-user` entries stay at 60 seconds or less and use cache tags. The
+  keys and the tag kinds are in `29-redis-key-registry.md`. A process without Redis and the bootstrap seed flush nothing,
+  so the TTL bounds their delay.
+- An `effective-access` hit makes no PostgreSQL query and is served before the admission gates.
+- Exception to the TTL cut: an explain answer may be up to 60 seconds late at a grant's `valid_from` or `valid_until`.
+- This replaces the project grant version as the freshness check of a hit. Until `entitlement-api` merges Beads issue
+  `alaa-f9ok8.1.2`, its code still uses that version (`entitlement-api:
+  docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`).
 
 ## Concurrency and load
 

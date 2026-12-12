@@ -55,7 +55,7 @@ Rules:
 - Every cache entry has an explicit TTL. `51-redis-golang.md` owns the Go kit's enforcement evidence.
   Reason: an entry with no expiry outlives the truth it copies, and a
   missed invalidation then never heals.
-- Use shorter TTLs for volatile data. Use event-driven invalidation where correctness is strict.
+- Use shorter TTLs for volatile data.
 - Spread the expiry of wide fan-out keys so they do not all expire in the same second. The jitter value is a
   platform value and belongs to `alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md`; request its registration there if it is not yet
@@ -65,14 +65,139 @@ Rules:
 
 ## Invalidation
 
-- Invalidate at the write path: the write commits to the database first, then the exact affected keys are deleted.
-  Delete rather than write-through, unless a measurement says otherwise, because a delete cannot store a value the
-  transaction later rolled back.
-- Every cached key has a named owner and a named invalidation trigger. A key whose trigger cannot be named is not
-  cached.
-- For wide fan-out, bump the version segment and let the old keys expire.
+Every cached key has a named owner and a named invalidation trigger. A key whose trigger cannot be named is not cached.
+
+| The stored answer stops being right because | Use |
+|---|---|
+| a write changed the data it was built from | cache tags, next section |
+| the release changed the shape of the stored value | a new version segment in the entry key; the old entries expire |
+| time alone passed, such as `valid_until` | the entry TTL, cut at that moment |
+
+- Never use deletion of entry keys as the only invalidation of data. A request that read Postgres before the delete can
+  store its old answer after the delete, and that answer then lives for its whole TTL.
+- A version segment or generation that each data change replaces is one coarse tag: it drops every answer under it.
+  Keep an existing one when the read path compares it with the value in Postgres that the source transaction wrote.
+  For any other case, use tags.
+- Never write the fresh value into the cache from the write path. Another write can commit first and store second, and
+  its older value then wins.
 - No global flush in production code or in a deploy script. On a shared instance it destroys other concerns'
   data, and the cold-cache stampede that follows can take the database down.
+
+## Cache tags
+
+This section is the one fleet rule for dropping a cached answer when its data changes, in every language. It has two
+operations: `Remember(key, tags, ttl, load)` and `Flush(tags)`.
+
+A **tag** names one thing that an answer depends on inside one project, for example one user or one role. Its Redis
+value is a random id. The key template, the id format and the digest are `/alaa-services-contract`
+`references/29-redis-key-registry.md`, section *Cache tag keys*.
+
+### Order of operations
+
+1. **Read.** One `MGET` fetches the entry and the current ids of its tags. The entry is a hit only when every tag id
+   stored in it equals the current id of that tag. A missing entry, a missing tag, an unreadable value and a Redis error
+   are each a miss.
+2. **Fill.** Obtain the id of every tag first. For a missing tag, write a new random id with `SET NX` and an expiry, then
+   use the id that Redis holds. Then repeat the read of step 1, because the request may have waited for admission while
+   another request filled the entry. On a second miss, start the Postgres read, and start its transaction snapshot after
+   the ids were obtained too. Store the answer together with the tags and the ids obtained before the read. When one id
+   cannot be obtained, return the answer and store nothing.
+3. **Flush.** Delete the tag keys after the Postgres commit.
+
+Reason for the order: a flush between the fill's first step and its store removes the id. The late entry then carries an
+id that no longer exists, so no read accepts it.
+
+- **Tags come before the load.** The caller computes the tags from the request. A tag id obtained after the load started
+  reopens the race. An answer whose dependencies are known only from the loaded data needs its own reviewed design.
+- **A new id for each attempt.** Never let the client resend the `SET NX` that creates a tag with the same id. Disable the
+  automatic retry for that command, or generate a new id for each attempt. Reason: the server can process a late resend
+  after a flush. The flushed id is then current again, and a late entry that carries it becomes valid. A retry of a flush
+  is safe.
+- **A fill may extend the expiry of the tags it uses,** with a command that changes only the expiry, so that a busy
+  shared tag does not expire for every entry at once.
+- **A superset is allowed.** The caller can obtain ids for more tags than the answer needs, and store only the tags that
+  the loaded answer turned out to need. The read then fetches the superset and compares only the tags that the entry
+  stores. This is safe because every stored id was obtained before the load. An entry that stores a tag the read did not
+  fetch is a miss.
+
+### Invariants
+
+- The fill reads committed data from the primary. It never runs inside an open write transaction. A lagging replica
+  breaks the fence, because it can return the old data after the flush.
+- The tag key has a finite expiry, at least as long as the longest entry that stores the tag. The early loss of a tag
+  causes a miss, never a stale hit.
+- A Redis loss, eviction, timeout or bad value never fails a request. The request reads Postgres inside its existing
+  admission and concurrency bounds.
+- In each process, concurrent requests join one load. The join key is the entry key together with the tag ids obtained
+  for that load. With the entry key alone, a request that starts after a flush joins a load that started before the
+  commit and gets the old answer. When Redis gives no ids, the join key is the entry key alone; during an outage a joined
+  answer can therefore be as old as the load it joined.
+- Every entry has a positive, runtime-configurable TTL counted from the start of the read. Cut it at the next moment the
+  data changes by time alone, unless `/alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md` records an owner exception for that answer.
+- Everything that changes the answer is in the entry key: project, user or requester, roles, location, permissions,
+  filters and page.
+- The project and the actor come only from the verified gateway context, with the guest exception that
+  `/alaa-trust-gateway-auth` states. The permission check runs before the cache lookup.
+- A service never reads, writes or flushes the keys of another service.
+
+### Invalidation flow
+
+1. After the commit, the domain raises an in-process event that names what changed. A rollback raises nothing. A commit
+   whose outcome is unknown raises the event too: the write may have landed, and an extra flush only costs a miss. If
+   that commit lands after the flush, the delivery in *Freshness rule* bounds the delay.
+2. One cache listener turns the event into tags and flushes them. Controllers, handlers and repositories call no flush,
+   and the domain knows nothing about Redis.
+3. A write that moves a record from one dependency to another flushes the tags of both the old and the new one.
+4. Between services, the owner publishes its event through its existing message path, and each consumer flushes only its
+   own tags.
+
+**A release that changes a tag key** (its version, kind or digest key) splits the processes: a flush by one release does
+not reach the entries of the other. Either the entry TTL is inside the freshness budget, or the new release flushes both
+forms until the last old process stops.
+
+### Freshness rule
+
+`/alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`, section *Freshness of cached
+answers*, owns the freshness budget and who may use it. The entry TTL decides how the flush is delivered:
+
+- **TTL inside the budget:** a best-effort flush after the commit is enough. A failed flush never fails the committed
+  write. A lost flush leaves the answer stale for at most the TTL. The service enforces this limit: its configuration
+  validation refuses to start with an entry TTL above the budget. A documented limit alone is not enough, because one
+  changed setting would silently make the delivery too weak.
+- **Longer TTL:** record the invalidation in the source transaction and deliver it with retry until it succeeds.
+  Prove the budget even with relay lag, Redis recovery and concurrent fills: a Redis failover or restore can bring back a
+  deleted tag id, and only the TTL then bounds the stale answer. A generation that the source transaction writes and that
+  every read verifies also satisfies this rule.
+
+### Not cache
+
+OTP codes, TOTP proofs, sessions, locks, idempotency records, queues and rate limiters do not use tags.
+
+### Required proof
+
+Each repository that uses tags proves all of these, the first on a real Redis:
+
+1. **The race:** a load starts, the data commits, the tag is flushed, the load stores, and the next read returns the new
+   data. A request that starts after the flush, while the old load still runs, also returns the new data.
+2. **Write paths:** every write path that changes a cached answer flushes the right tags. One test enumerates the paths
+   and fails when one is missing.
+3. **Isolation:** a change for one user leaves the entry of another user valid, and two projects with equal ids share
+   nothing.
+4. **Degradation:** with Redis down, with a lost tag and with a corrupt entry, the answer is correct and comes from
+   Postgres.
+5. **Rollback:** a rolled-back write flushes nothing.
+
+### Existing fences to read before you build one
+
+Each already stops a late write. They use one coarse generation or a special case, so copy the order, not the key.
+
+- `authz-sidecar: internal/decisioncache/cache.go` (`Lookup`): one `MGET` of the entry and its three tokens, and tokens
+  created before the check runs. It is the closest to this design.
+- `comment-service: app/Repositories/PublicRootCountCache.php`: the generation is part of the entry key, and the flush
+  deletes it in an after-commit callback.
+- `auth: app/Repositories/Profile/ProfileCatalogRedisTransport.php`: a generation beside a `Cache::tags` entry. The flush
+  writes a new generation because the tag flush alone does not stop a late store.
 
 ## Locks
 
@@ -126,8 +251,8 @@ claims need proving.
 5. For projections: update strategy, dedupe strategy, and rebuild or refresh strategy.
 6. For PgBouncer: the pool mode, the session-state hazards checked, and the prepared-statement stance per
    `30-concurrency-projections-and-pooling.md`.
-7. For Redis: key formats, TTLs, the invalidation trigger for each key, the lock and limiter behaviour when Redis
-   is down, and the signals emitted.
+7. For Redis: key formats, TTLs, the tags of each entry and the write paths that flush them, the proof listed in
+   *Cache tags*, the lock and limiter behaviour when Redis is down, and the signals emitted.
 8. Verification actually run: `EXPLAIN (ANALYZE, BUFFERS)` for the queries, and the service serving correctly with
    Redis stopped and then restarted. An untested fallback is a rumour, so this one is proven against a real Redis,
    not a fake.
@@ -140,7 +265,10 @@ What these look like in a diff, so they are caught before they ship:
 - A cache read in a service provider, a constructor, an `init`, or a health-check-free startup path.
 - `FLUSHALL`, `FLUSHDB`, or a framework-level cache flush anywhere outside a test.
 - `Cache::remember(` or a Redis client call inside a controller, a handler, or a service that also has a
-  repository for the same domain — those call sites bypass the invalidation the decorator performs.
+  repository for the same domain — those call sites bypass the tags that the cached repository stores.
+- A flush, a `forget` or a Redis `DEL` of a cache key in a controller, a handler, a repository or an open transaction,
+  instead of in the after-commit cache listener.
+- A tag id obtained after the load started, or an entry stored with ids that were read after the load.
 - A cache key literal with no tenant segment and no version segment.
 - A `Set` or `SETEX` with no TTL argument, or a TTL computed from a nullable that can reach zero.
 - A retry loop around a Redis command on the request path.

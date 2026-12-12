@@ -1,6 +1,6 @@
 # Degraded mode — where the response is produced when a dependency is gone
 
-`/alaa-reliability-sla` (`$alaa-reliability-sla`) owns **why** a path degrades or fails. `alaa-services-contract references/10-core-service-contract.md` owns the envelope's keys, and that same skill's `references/22-failure-load-and-deprecation-contract.md` owns every status, code, event name, and value. This file owns **which class in a Laravel tree produces the answer**, which is the part that decides whether two agents implementing the same outage produce the same response.
+`/alaa-reliability-sla` owns **why** a path degrades or fails. `alaa-services-contract references/10-core-service-contract.md` owns the envelope's keys, and that same skill's `references/22-failure-load-and-deprecation-contract.md` owns every status, code, event name, and value. This file owns **which class in a Laravel tree produces the answer**, which is the part that decides whether two agents implementing the same outage produce the same response.
 
 ## One producer
 
@@ -23,12 +23,12 @@ For each, the *values* are the contract's and the *doctrine* is `/alaa-reliabili
 The store implementation's failure surfaces at the repository interface. Nothing above it converts that failure into a success.
 
 - The Repository lets the failure propagate, or wraps it in a typed exception that names the store. It does not return an empty result: an empty result means "no rows", and a read that cannot reach the store knows nothing about rows.
-- A Service does not serve a stale cached value in place of a read whose answer must be current. Whether a given route's answer may be stale is a decision `/alaa-system-design` (`$alaa-system-design`) records, not one the Service makes at runtime.
+- A Service does not serve a stale cached value in place of a read whose answer must be current. Whether a given route's answer may be stale is a decision `/alaa-system-design` records, not one the Service makes at runtime.
 - No layer retries in-process without the deadline and budget from the contract file.
 
 ### Redis, or whatever backs the cache, is unreachable
 
-- **The failure is caught in the cache decorator and nowhere else.** The decorator calls the inner repository and the request proceeds. This is the whole reason the seam is where `references/20-composition-and-boot.md` puts it: one `catch`, in one class, for the entire domain.
+- **The failure is caught at the cache seam and nowhere above it.** On a read, the `TagCache` implementation that the decorator calls catches it, runs the inner repository, and the request proceeds. On a flush, the cache listener catches it, because the write is already committed. This is the whole reason the seam is where `references/20-composition-and-boot.md` puts it.
 - No Service, Controller, or Resource carries a branch on cache availability, because a branch there is a second degraded behaviour that no test covers.
 - The bound on origin load during a cache outage, and the fallback's own policy, are `alaa-data-layer references/50-redis-laravel-octane.md`'s "Degraded mode" section; the request remains inside the deadline in the contract file.
 - Every fallback taken emits the signal in `references/60-telemetry-surfaces.md`. A cache outage that produces correct-looking responses and no signal is invisible until the bill or the latency graph shows it.
@@ -37,14 +37,14 @@ The store implementation's failure surfaces at the repository interface. Nothing
 
 - The Service's business transaction commits together with its outbox row. A broker that is down does not fail a write that has already been authorized and validated — `references/30-events-and-outbox-seam.md`.
 - **What the caller sees depends on how the route classifies the side effect, and the route declares that classification where the route is registered** — not per call site inside a Service. A Service that decides per call whether a publish failure is fatal produces two behaviours for one route across two code paths.
-- The classification is `required` or `deferred`; which statuses, codes, and events each produces is fixed in `alaa-services-contract references/22-failure-load-and-deprecation-contract.md`, "When a dependency is unreachable". Which one a given dependency is follows the gate-versus-contributor discriminator owned by `/alaa-security-review` (`$alaa-security-review`): when the dependency cannot answer, does proceeding without it let through something that must not get through? Yes, it is a gate and fails closed; no, it is a contributor and fails open.
+- The classification is `required` or `deferred`; which statuses, codes, and events each produces is fixed in `alaa-services-contract references/22-failure-load-and-deprecation-contract.md`, "When a dependency is unreachable". Which one a given dependency is follows the gate-versus-contributor discriminator owned by `/alaa-security-review`: when the dependency cannot answer, does proceeding without it let through something that must not get through? Yes, it is a gate and fails closed; no, it is a contributor and fails open.
 - An authorization or entitlement dependency is never compensated for locally: no cached previous allow, no local projection used as an authorization input.
 
 ## The response that is forbidden in all three cases
 
 **A success body missing a field the contract promises.** There are exactly two legal outcomes: the field is documented optional and its absence is a normal success, or the route fails with the error envelope. A `200` whose body silently lacks a promised field is a contract violation that every client discovers at a different time, and it is the failure mode that "degraded where necessary" produces when nobody wrote down what degraded means.
 
-Which fields may be absent is part of the route's contract, recorded where `/alaa-system-design` (`$alaa-system-design`) records it and named by `/alaa-services-contract` (`$alaa-services-contract`).
+Which fields may be absent is part of the route's contract, recorded where `/alaa-system-design` records it and named by `/alaa-services-contract`.
 
 ## Readiness
 

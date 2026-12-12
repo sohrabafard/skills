@@ -23,30 +23,33 @@ public function register(): void
 
 A Service depends on the interface. A Service that names a concrete repository cannot be given a decorated, faked, or re-pointed implementation, so the seam exists in the type system only.
 
-Which call sites must go through a repository at all is `/alaa-php-clean-code`'s (`$alaa-php-clean-code`) mandatory repository policy, whose wording is the authority. Whether a domain's repository layer is **complete enough to cache** is decided by the mandatory "Step 0 — repository-pattern gate" in `alaa-data-layer references/50-redis-laravel-octane.md`. Neither test is restated here.
+Which call sites must go through a repository at all is `/alaa-php-clean-code`'s mandatory repository policy, whose wording is the authority. Whether a domain's repository layer is **complete enough to cache** is decided by the mandatory "Step 0 — repository-pattern gate" in `alaa-data-layer references/50-redis-laravel-octane.md`. Neither test is restated here.
 
 ## The cache seam sits on the interface, and nowhere else
 
-Caching is a decorator implementing the same repository interface and wrapping the store implementation. It is bound in place of the store implementation, so no caller learns that caching exists:
+Caching is a decorator implementing the same repository interface and wrapping the store implementation. It is bound in place of the store implementation, so no caller learns that caching exists. One cache listener is the only other class that knows: it flushes after the commit, when the Service raises a domain event.
 
 ```php
 $this->app->bind(CommentRepositoryInterface::class, function ($app) {
     return new CachedCommentRepository(
         $app->make(PostgresCommentRepository::class),
-        $app->make('cache')->store(config('cache.default')),
+        $app->make(TagCache::class),        // port owned by alaa-data-layer references/50
+        $app->make(CommentCacheKeys::class),
+        config('comment.cache_ttl_seconds'),
     );
 });
 ```
 
 This skill owns **where the seam sits**. Three consequences follow from the location alone:
 
-1. Controllers, Services, and Resources never call `Cache::` or `Redis::` for domain data. There is no branch on cache state anywhere above the interface, so there is no path that reads around the cache and no path that forgets to invalidate.
+1. Controllers, Services, and Resources never call `Cache::` or `Redis::` for domain data. There is no branch on cache state anywhere above the interface, so there is no path that reads around the cache. A Service raises the domain event for each write that changes a cached answer, and calls no flush.
 2. The decorator holds no business rule and no query composition. A rule inside the decorator executes only on a cache miss, which makes the service's behaviour depend on cache state.
-3. The decorator is the only place a cache failure is caught, which is what makes `references/40-degraded-mode.md` implementable in one class.
+3. The decorator passes writes through and never flushes. The flush belongs to the listener, because it must run after the commit.
+4. A cache failure is caught in the `TagCache` implementation on a read and in the listener on a flush, and nowhere above them. That is what makes `references/40-degraded-mode.md` implementable at the seam.
 
 **Cache policy is not owned here.** Key design, TTL, invalidation strategy, write-versus-delete on the write path, stampede control, and Redis-down cache behaviour are `alaa-data-layer references/50-redis-laravel-octane.md`'s, and it wins on all five.
 
-Binding the decorator for a domain whose repository layer is incomplete produces cache entries that no write path invalidates. That is the defect in `references/50-failure-recovery.md`, "Stale reads behind a bypassed decorator" — and the reason the enable flag in `references/70-config-contract.md` defaults to off.
+Binding the decorator for a domain whose repository layer is incomplete produces cache entries that no write path invalidates. That is the defect in `references/50-failure-recovery.md`, "Stale reads after a write that flushed nothing" — and the reason the enable flag in `references/70-config-contract.md` defaults to off.
 
 ## `register()` and `boot()` — placement decides whether the service starts
 
