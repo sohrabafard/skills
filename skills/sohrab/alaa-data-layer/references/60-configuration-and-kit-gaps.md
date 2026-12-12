@@ -107,23 +107,6 @@ budget in any case.
   DLQ, and replay belong to `/alaa-async-messaging`; what this file records is that the
   knobs do not exist, so no service may be configured as though they do.
 
-## Cache tags have no kit surface
-
-`rediskit` has no tag capability (read 2026-12-12). `rediskit.Invalidator` does not replace it. `NewInvalidator` accepts
-a finite set of version keys fixed at boot, and any other key returns `ErrUnknownVersionKey`
-(`rediskit/invalidator.go`). One tag for each user or role is therefore impossible with it. Its counters also have no
-expiry, and a tag must have one.
-
-`rediskit.Cache` exposes `Get`, `Set` and `Delete` only. It has no `MGET` and no `SET NX`, so a kit consumer cannot build
-the order of `40-redis-verification-and-anti-patterns.md`, section *Cache tags*, on it. Until the kit has the capability,
-a kit consumer:
-
-- constructs no second Redis client and registers no per-entity key in `Invalidator`;
-- keeps its current invalidation, and adds no new cached answer that a write must drop before its TTL;
-- adopts tags with the kit release that carries them. Wave 2 of Beads epic `alaa-f9ok8` adds them.
-
-A Go service whose Redis adapter is not `rediskit` implements the two operations once, in that adapter.
-
 ## Divergences to reconcile, not to resolve locally
 
 Where a value here and a value in `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`

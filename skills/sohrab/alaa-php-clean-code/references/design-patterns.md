@@ -192,8 +192,8 @@ test the composed order.
 ### Laravel application
 - Implement the same interface as the wrapped class; take it as the first constructor argument.
 - Compose in the service provider binding (closure that builds inner + decorator); callers keep depending on the interface and never know the decorator exists.
-- A cache decorator reads through the tag cache port and passes writes to the inner implementation unchanged. It never flushes: the service raises an event, and one cache listener flushes after the commit. Reason: a flush inside the write can run before the commit, and it does not stop a late store of the old answer. On a Redis failure the read runs the inner implementation, so a Redis outage never becomes a request failure.
-- Key design, TTL, and invalidation come from `/alaa-data-layer`, `references/50-redis-laravel-octane.md`, which holds the port, the event and the listener. It also owns the "Step 0 — repository-pattern gate" that must pass before any cache decorator is added. The decorator seam in the layer flow is defined by `/alaa-laravel-architecture`.
+- A cache decorator reads through the `alaa/cache-tags-laravel` package and passes writes to the inner implementation unchanged. It never flushes: the service raises an event, and one cache listener has the package flush after the commit. Reason: a flush inside the write can run before the commit, and it does not stop a late store of the old answer. On a Redis failure the package runs the inner read, so a Redis outage never becomes a request failure.
+- Key design, TTL, and invalidation come from `/alaa-data-layer`, `references/50-redis-laravel-octane.md`, which names the package and states how the event and the listener work. It also owns the "Step 0 — repository-pattern gate" that must pass before any cache decorator is added. The decorator seam in the layer flow is defined by `/alaa-laravel-architecture`.
 
 ### Good defaults
 - One concern per decorator; stack two small decorators rather than writing one mixed one.

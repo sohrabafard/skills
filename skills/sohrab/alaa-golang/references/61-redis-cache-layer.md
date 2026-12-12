@@ -1,7 +1,6 @@
 # Redis Cache Layer
 
-Read this before writing any Redis call. Every rule here is absolute; the only exception is the one that
-*Invalidation* states.
+Read this before writing any Redis call. Every rule here is absolute.
 
 Before relying on the kit's client, timeout, retry, pool, TTL, miss or readiness behavior, read `/alaa-data-layer`
 `references/51-redis-golang.md`; it owns the dated facts and their source re-verification. This file owns
@@ -82,12 +81,10 @@ prefix and the entity id separately as structured fields.
 ## Invalidation
 
 `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`, section *Cache tags*, owns how an answer is
-stored with tags and flushed. Read it before you cache an answer that a write can change. Its
-`references/51-redis-golang.md` shows the Go wiring.
-
-**Exception:** `rediskit` has no tags yet, so a kit consumer keeps its current invalidation until the kit carries them.
-`/alaa-data-layer` `references/60-configuration-and-kit-gaps.md`, section *Cache tags have no kit surface*, states what
-that service may do until then. The rules below apply from the moment a service uses tags.
+stored with tags and flushed. Read it before you cache an answer that a write can change. Then read its
+`references/51-redis-golang.md`, section *Cache tags in Go*: it decides from the adapter and the kit version whether the
+service uses the tags of `rediskit`, implements them in its own adapter, or upgrades the kit first. The rules below apply
+from the moment a service uses tags.
 
 **Rule:** after the commit, the use case raises one in-process event that names what changed. One cache listener turns
 the event into tags and flushes them. **Forbidden:** a flush or a key delete in a handler, a use case or a repository.
@@ -103,7 +100,8 @@ and the consumer flushes only its own tags. The delivery and replay semantics be
 
 **Rule:** when a miss triggers work that is expensive enough to matter under concurrency, suppress duplicate work in
 process with `golang.org/x/sync/singleflight`. For an answer with tags, the key is the cache key together with the tag
-ids, as *Cache tags* states; for any other answer, it is the cache key.
+ids, as *Cache tags* states; for any other answer, it is the cache key. `rediskit.TaggedRead` already does this, so add
+nothing around it.
 
 **Rule:** use a Redis lock only when duplicate work across instances is the proven problem, and give it a TTL shorter
 than the work it guards. **Forbidden:** a lock whose failure to acquire changes the answer the request returns —

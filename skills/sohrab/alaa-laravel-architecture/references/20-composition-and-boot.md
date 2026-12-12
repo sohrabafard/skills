@@ -27,15 +27,19 @@ Which call sites must go through a repository at all is `/alaa-php-clean-code`'s
 
 ## The cache seam sits on the interface, and nowhere else
 
-Caching is a decorator implementing the same repository interface and wrapping the store implementation. It is bound in place of the store implementation, so no caller learns that caching exists. One cache listener is the only other class that knows: it flushes after the commit, when the Service raises a domain event.
+Caching is a decorator implementing the same repository interface and wrapping the store implementation. It is bound in place of the store implementation, so no caller learns that caching exists. One cache listener is the only other class that knows: it turns the domain event that the Service raises into tags, and the cache tag package flushes them after the commit.
 
 ```php
 $this->app->bind(CommentRepositoryInterface::class, function ($app) {
     return new CachedCommentRepository(
         $app->make(PostgresCommentRepository::class),
-        $app->make(TagCache::class),        // port owned by alaa-data-layer references/50
-        $app->make(CommentCacheKeys::class),
-        config('comment.cache_ttl_seconds'),
+        $app->make(CacheTags::class), // alaa/cache-tags-laravel, per alaa-data-layer references/50
+        new CacheDefinition(
+            resource: 'comment',
+            version: 1,
+            maxTtl: config()->integer('comment.cache_ttl_seconds'),
+            maxTags: config()->integer('comment.cache_max_tags'),
+        ),
     );
 });
 ```
@@ -44,8 +48,8 @@ This skill owns **where the seam sits**. Three consequences follow from the loca
 
 1. Controllers, Services, and Resources never call `Cache::` or `Redis::` for domain data. There is no branch on cache state anywhere above the interface, so there is no path that reads around the cache. A Service raises the domain event for each write that changes a cached answer, and calls no flush.
 2. The decorator holds no business rule and no query composition. A rule inside the decorator executes only on a cache miss, which makes the service's behaviour depend on cache state.
-3. The decorator passes writes through and never flushes. The flush belongs to the listener, because it must run after the commit.
-4. A cache failure is caught in the `TagCache` implementation on a read and in the listener on a flush, and nowhere above them. That is what makes `references/40-degraded-mode.md` implementable at the seam.
+3. The decorator passes writes through and never flushes. The flush belongs to the listener, which registers it to run after the commit.
+4. A Redis failure is caught inside the `CacheTags` package, on a read and on a flush, and nowhere above it. That is what makes `references/40-degraded-mode.md` implementable at the seam.
 
 **Cache policy is not owned here.** Key design, TTL, invalidation strategy, write-versus-delete on the write path, stampede control, and Redis-down cache behaviour are `alaa-data-layer references/50-redis-laravel-octane.md`'s, and it wins on all five.
 

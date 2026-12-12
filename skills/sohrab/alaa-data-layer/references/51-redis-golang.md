@@ -39,10 +39,20 @@ Caching attaches at the repository seam and nowhere else.
 
 ## Cache tags in Go
 
-`40-redis-verification-and-anti-patterns.md`, section *Cache tags*, owns the rule. The kit has no tag capability yet.
-Before you plan tags in a kit consumer, read `60-configuration-and-kit-gaps.md`, section *Cache tags have no kit
-surface*; it decides what that service can do today. The wiring below sends one change from the use case to the flush.
-The names are illustrative.
+`40-redis-verification-and-anti-patterns.md`, section *Cache tags*, owns the rule. The Redis adapter of the service decides
+who implements it. The kit facts in this section were read from `alaa-go-chi` v1.33.0 on 2026-12-12.
+
+- **`rediskit` v1.33.0 or later:** use `rediskit.Tags` and `rediskit.TaggedRead`. Write no tag code, and put no
+  `singleflight`, retry or second client around them. Before you wire a read or a flush, read
+  `alaa-go-chi: docs/rediskit.md`, section *Cache tags*, at the version that `go.mod` pins. It owns the API, the limits,
+  the failure table and the way to recognize a commit whose outcome is unknown.
+- **`rediskit` before v1.33.0:** it has no tags. Adopt them with a kit upgrade through `/alaa-go-chi-development`. Until
+  then, keep the current invalidation and add no cached answer that a write must drop before its TTL. Never register a key
+  for each user or role in `rediskit.Invalidator`: its keys are a finite set fixed at boot, and they never expire.
+- **Another adapter, as in `entitlement-api`:** implement the two operations once, in that adapter.
+
+The wiring below is for an adapter other than `rediskit`. It sends one change from the use case to the flush. The names are
+illustrative.
 
 ```go
 // application: the use case knows the event, not Redis.
@@ -79,8 +89,7 @@ func (l *CacheListener) GrantChanged(ctx context.Context, event GrantChanged) {
 ```
 
 - `WithTx` returns `ErrCommitOutcomeUnknown` when the commit got no answer, so that this case flushes too.
-- go-redis resends commands by default. `rediskit` disables that; another adapter sets `MaxRetries: -1` on the client that
-  creates tags.
+- go-redis resends commands by default. Set `MaxRetries: -1` on the client that creates tags.
 - The `singleflight` key is the entry key together with the tag ids.
 - `context.WithoutCancel` keeps the flush alive when the client disconnects after the commit. The timeout still bounds it.
 - `Events` returns no error, because a failed flush never fails a committed write. This is enough only for an entry TTL
@@ -136,7 +145,7 @@ registers the Redis check at `SeverityDegraded`, so a Redis blip degrades the po
    on it until the deadline. `rediskit/doc.go:9` assigns that single-flight to consumer domain code, and
    `golang.org/x/sync` is an indirect dependency in `go.mod` today, but the kit imports no `singleflight`, so adopting it is a direct
    dependency addition. Take the package decision to `/alaa-golang`
-   `references/40-production-ready-package-catalog.md`.
+   `references/40-production-ready-package-catalog.md`. `TaggedRead` already joins the loads of its own answers.
 4. **Whether to add a circuit breaker is a doctrine question, not a configuration one.** The kit contains no
    breaker: `gobreaker`, `redsync`, `redis_rate`, `rueidis`, and any `CircuitBreaker` symbol are absent from every
    `.go` file, from `go.mod`, and from `go.sum`. Whether this dependency warrants one, and how to shape it, is
@@ -159,14 +168,13 @@ registers the Redis check at `SeverityDegraded`, so a Redis blip degrades the po
 ## Observability
 
 Wire the kit's ports rather than defining counters. `rediskit/metrics.go` already registers cache-read outcomes
-with a bounded `hit|miss|error` label (`CacheResult`, `metrics.go:53-59`), transport operation counts and
+with a bounded `hit|miss|unstored|error` label (`CacheResult`), transport operation counts and
 durations, and pool statistics; `WithCacheMetrics` and the client's metrics option attach them. A parallel
 service-local counter double-counts the same event under a second name.
 
 Metric, log-field, event, and error-code names are `/alaa-services-contract`; its
-`references/24-metric-registry.md` is the register. That register lists `alaa_db_*` families for a service with a
-database and lists no Redis cache family today, so a service adopting the kit's Redis metrics requests their
-registration rather than assuming they are covered. Requirement levels, gates, and alerting belong to
+`references/24-metric-registry.md` is the register, and it lists the kit's
+`alaa_redis_*` families. Requirement levels, gates, and alerting belong to
 `/alaa-observability-soc` `references/20-instrumentation-gates.md`, including its conditional Cache signals
 contract. Wire missing outcomes through the verified kit ports or request the missing kit surface; do not
 invent a metric name or double-count an outcome already emitted by the kit.

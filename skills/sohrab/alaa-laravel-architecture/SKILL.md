@@ -31,7 +31,7 @@ These are the only legal edges:
 - `Controller → Service → Repository → DB`
 - `Controller → Resource → JSON`
 - `Service → Policy/Gate` before any state change or any read the caller is not entitled to
-- `Service → domain event`, after the transaction commits
+- `Service → domain event`, after the transaction commits; `references/30-events-and-outbox-seam.md` states the one exception, the event that drops cached answers
 
 Every forbidden edge, with what to write instead:
 
