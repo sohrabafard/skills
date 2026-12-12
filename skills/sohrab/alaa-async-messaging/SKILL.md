@@ -35,13 +35,18 @@ dispatched to RabbitMQ from a separate command.
    references/23-queue-and-exchange-registry.md`, registered before the declaring code merges.** Nobody drains an unregistered queue. It grows until the broker refuses publishes for the vhost.
 7. **A message body is untrusted input. Validate it against a schema. Take tenant, actor and scope from
    it only when no trusted source carries them.** The broker authenticates the connection, never the payload.
+8. **In a relay that drains across passes, distinguish committed maintenance progress, broker confirms,
+   and an empty pass.** When a bounded pass succeeds with committed progress and ready work may remain,
+   run another bounded pass immediately or enqueue one bounded asynchronous continuation. Honor the
+   configured idle wait when a successful pass gives no basis to continue. Apply the stop conditions
+   and regressions in `references/20-publishing-and-the-outbox.md`.
 
 ## References — read the row you match
 
 | You are about to … | Read |
 |---|---|
 | choose event versus command, or name a broker object | `references/10-transport-and-topology.md` |
-| publish, or tune an outbox relay | `references/20-publishing-and-the-outbox.md` |
+| publish, or design, tune, or review an outbox relay | `references/20-publishing-and-the-outbox.md` |
 | write a consumer, set prefetch, or place its ack | `references/30-consuming-ack-and-prefetch.md` |
 | route a dead letter, or replay a DLQ | `references/40-dead-letter-and-replay.md` |
 | diagnose a stall, backlog, duplicate, stuck row, or filling DLQ | `references/50-failure-classes.md` |

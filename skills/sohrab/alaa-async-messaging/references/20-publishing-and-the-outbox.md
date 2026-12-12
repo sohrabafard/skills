@@ -34,9 +34,9 @@ Two consequences:
 
 - **A request-path publish does not wait on a confirm.** Waiting couples user-facing latency to broker
   latency, which is the coupling the outbox exists to remove. Durability comes from the outbox row.
-- **A relay waits for the confirm; without it, the row is not advanced.** The next relay pass republishes
-  with the same message identity and idempotency key, so consumer deduplication handles an already-accepted
-  copy. Advancing the row risks loss; regenerating identity risks a duplicate effect.
+- **A relay waits for the broker confirm before finalizing a row as published.** Keep an unconfirmed
+  publish eligible for retry under the relay's existing retry and terminal disposition rules. Keep the
+  message identity and idempotency key on retry so consumer deduplication handles an already accepted copy.
 
 **Unverified this session:** `mqkit`'s publisher-confirm surface, its publish timeout behaviour, and its
 behaviour on a broker nack were not readable from the mounted repository. Verify each against `mqkit` source
@@ -48,7 +48,7 @@ The publish timeout and the retry budget are values, and values are
 
 ## The outbox row: state set and transitions
 
-The state set is three states and no more:
+The normal publish path has these states. Use the relay's verified state model for maintenance outcomes.
 
 | State | Meaning | Leaves it when |
 |---|---|---|
@@ -60,10 +60,6 @@ Rules that hold on the transitions:
 
 - **A row is claimed with `FOR UPDATE SKIP LOCKED`, never with a read-then-update.** Two relays running the
   same read-then-update both claim the same row and publish it twice.
-- **A row leaves `claimed` only after the broker confirms the publish.** The kit's relay expresses this by
-  deleting the row inside the claiming transaction and committing that delete only after the acknowledgement
-  (`outboxkit/queries.go:3-11`, `outboxkit/doc.go:4-6`), so a relay that dies mid-publish rolls back its
-  delete and the row is claimable again.
 - **A claim carries an expiry, and an expired claim returns the row to `pending`.** Without an expiry, a
   relay that dies between claim and confirm strands the row forever and the fact is never delivered.
 - **A row is never deleted to clear a backlog.** Consumers tolerate at-least-once delivery, so republishing
@@ -77,33 +73,46 @@ The browser-side outbox is `/alaa-indexeddb-browser-storage`,
 only by a reaper, because the claiming context can cease to exist. `idempotencyKey` and at-least-once
 delivery are shared vocabulary; `sending`, the reaper, `conflict` and `abandoned` are browser-only.
 
+## Relay progress and regression tests
+
+Count maintenance that advances the work, such as expiry closure, quarantine, or terminal dead-lettering,
+only after the state change commits under the relay's fencing rules. Do not count a claim, rolled-back or
+lost write, release, or deferral alone as progress. Exclude maintenance from broker recovery signals.
+
+Use existing pass outcomes or saturation signals to judge whether ready work may remain. Add no probe
+query when those signals suffice. Preserve scheduled run budgets, single-flight and overlap protections,
+fencing, cancellation, failure backoff, and readiness. Honor deliberate bounded one-shots, including
+when more work is ready.
+
+When changing drain behavior across passes, require a regression through the relay's scheduling path.
+Fill a batch with maintenance-only work and place eligible work behind it. Assert that the batch commits
+with zero broker confirms and the relay processes the remaining work before waiting. Use a larger configured
+idle interval and assert that an empty pass waits for that interval. Cover the applicable failure and
+budget stops even when work may remain.
+
 ## Relay tuning
 
-Two environment keys exist and no others: `OUTBOX_BATCH` (default `100`) and `OUTBOX_TICK` (default `500ms`)
-— `outboxkit/config.go:10-14`.
+Verify the batch and idle interval settings against the active relay source before tuning them.
 
-**Set the batch so that one pass finishes well inside the tick.** Batch size multiplied by the measured p99
-publish duration is the pass duration; when that exceeds the tick, passes overlap, claims contend, and
-throughput falls as concurrency rises. State both numbers in the change.
+**Size a batch to fit its scheduled run budget.** Use the measured p99 publish duration and the relay's
+publish concurrency to estimate pass duration. State the batch size and the estimated pass duration in
+the change. Prevent overlapping passes when a scheduled trigger arrives during a drain.
 
 **Raise the batch before shortening the tick when the backlog grows.** A shorter tick spends a database
 round trip per pass on an empty table for the whole time the system is idle, which is most of the time.
 
-### Four absences, stated as absences
+### Verify the active kit version
 
-`outboxkit` **has no publish timeout, no attempt counter, no backoff, and no quarantine.**
-`outboxkit/relay.go:100-109` retries a failing publish forever on the tick loop. These are not knobs with
-inconvenient defaults; the keys that would express them are absent from the code. Three obligations follow:
+Check the active `outboxkit` source for publish timeout, attempt limits, backoff, and quarantine before
+relying on them. An older version lacked all four and retried a failing row on every tick.
 
-1. **Never configure a service as though those knobs exist.** A value set for a key the kit does not read
-   changes nothing and reads in review as a control that is in place.
-2. **A permanently failing row will be retried forever, so a permanently failing row must be prevented
-   upstream**, at the point that writes it: validate the message body at write time, because the relay has
-   no way to give up on it.
-3. **Watch `alaa_outbox_oldest_age_seconds`**, since it is the only observable that separates a slow relay
-   from a row that will never publish. `60-telemetry-and-proof.md` holds the full set.
+- Configure only keys the active kit reads.
+- Validate the message body at write time when the relay has no terminal disposition for a permanently
+  failing row, because the relay will keep retrying it.
+- Watch `alaa_outbox_oldest_age_seconds` for a stuck row even when depth is flat.
+  `60-telemetry-and-proof.md` holds the full set.
 
-Needing one of the four is a kit change request filed on
+If the active kit lacks a required capability, file the kit change request at
 `alaa-go-chi-development assets/templates/kit-change-request.md`, through `/alaa-go-chi-development` — never a local reimplementation of the relay.
 
 ## The outbox operational surface
@@ -112,7 +121,7 @@ This is what an operator or an agent may do to a live outbox, and what it must n
 
 | Situation | Do this | Never do this |
 |---|---|---|
-| Depth climbing, publish counter climbing | Nothing to the outbox: the relay is working and the broker or consumer is the constraint. Raise `OUTBOX_BATCH` only after confirming pass duration fits the tick | Delete rows to make the graph flat |
+| Depth climbing, publish counter climbing | The relay is publishing. Before raising the batch, check that pass duration fits the applicable run budget and preserves overlap protections | Delete rows to make the graph flat |
 | Depth climbing, publish counter flat | Check the broker connection first, then the relay process. The relay is not publishing | Restart the relay repeatedly without reading why it stopped |
 | One row `claimed` past the claim expiry, no live relay holding it | Return it to `pending` and let the normal relay take it | Publish it by hand; a hand publish bypasses the confirm and the counter |
 | Oldest-row age climbing while depth is flat | One row is failing permanently. Read its body, fix the cause, and let the relay drain it | Delete the row before capturing its body — the body is the only evidence of the defect |
