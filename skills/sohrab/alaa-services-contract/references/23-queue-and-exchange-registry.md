@@ -122,9 +122,10 @@ Two prohibitions with their positive replacements:
   is forbidden. Use `<service>.events`. One namespace shared by two producers means one over-broad binding
   pattern delivers another service's traffic to a consumer that cannot parse it.
 
-Every consumer declares `<queue>.dlq` as its own dead-letter queue in the same change that declares the
-queue, because a queue with no dead-letter target either redelivers a poison message forever or drops it,
-and both look like a working consumer from the outside.
+Every consumer declares and verifies its dead-letter destination in the same change that declares the
+queue. Use `<queue>.dlq` unless the exact service and queue pair is listed under
+[Legacy queue naming exceptions](#legacy-queue-naming-exceptions). A queue without a dead-letter
+target can redeliver a poison message indefinitely or drop it.
 
 **A publisher binding that resolves to a log, a file, or a no-op sink outside an automated test is not a
 publisher.** Its messages do not exist for any consumer while its own repository documentation says they do,
@@ -138,7 +139,8 @@ routing key passed at the publish call site is the same variable that carries `m
 or the constant matching the queue's `<family>.v<major>` segment for a command; and the publisher binding
 resolves to a broker client rather than a logger.
 
-**A service-internal work queue is still registered here, and its name still follows the grammar.** The
+**Register every service-internal work queue here.** Apply the naming grammar unless the exact service
+and queue pair is listed under [Legacy queue naming exceptions](#legacy-queue-naming-exceptions). The
 scope test in `20-operational-and-observability-contract.md` frees an internal message from the envelope; it
 frees nothing from the name. Two services that both declare a queue called `events` or `default` on the same
 vhost collide with each other regardless of what is inside the messages, and the collision surfaces as one
@@ -168,6 +170,8 @@ Every row carries exactly one status, and each means one thing:
 - `conforming` — the name exists in committed code or configuration and matches the grammar above.
 - `non-conforming` — the name exists in committed code or configuration and does not match the grammar. The
   row names what it becomes.
+- `accepted legacy naming` — an exact existing service and queue pair is recorded in
+  [Legacy queue naming exceptions](#legacy-queue-naming-exceptions). The row names its follow-up.
 - `gap` — the rule above requires this name to exist and no repository declares it. The row names the
   service that owes it.
 - `planned` — a repository documents the name as future work in a committed design document, and no code
@@ -229,13 +233,13 @@ configure, write and read patterns (`deploy: scripts/up-infra-local.sh`, `BROKER
 | `auth.jobs.sms_bale` (+ `.dlq`) | `auth` | internal job | Bale Safir sends, a bulkhead apart from the Magfa lanes; lane policy `message-ttl` 900000 ms (owner decision 2026-10-21, F25), and `max-length` 100000 on the `.dlq` | `auth` through `auth.commands` | `auth` `worker-sms-bale` | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`); the command declares both policies; deployment-job status: [Auth topology adoption](95-fleet-conformance.md) |
 | `auth.command.system_campaign.register.v1` in `auth-system-campaign-ingress` | `auth` | command, durable quorum | sole explicit binding on `auth.commands`, routing key `system_campaign.register.v1` | News via `news_system_campaign_publisher` | Auth via `auth_system_campaign_consumer` | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
 | `auth.command.system_campaign.register.v1.dlq` in `auth-system-campaign-ingress` | `auth` | dead-letter, durable quorum | binding on `auth.commands.dlx`, routing key `system_campaign.register.v1.failed` | broker from the live queue | operator inspection | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
-| `sms` (+ `.dlq`) | `auth` | internal job | `auth`'s default queue-driver queue; legacy Mediana jobs left from before the Magfa cutover each fail with `MEDIANA_DELIVERY_DISABLED`. `sms.dlq` binds `auth.commands.dlx` with routing key `sms.failed`; policy `max-length` 100000 on the `.dlq` (owner decision 2026-11-30) | `auth` `SyncLocationHierarchyFromCsvJob` | `auth` `worker-sms`; `sms.dlq` by operator replay | `non-conforming` — a bare name in a shared vhost (`runtime/service.runtime.env`); no replacement `auth.jobs.<lane>` name is decided; add no other publisher. `<repo>/app/Services/Messaging/BrokerTopology.php` declares the sink |
+| `sms` (+ `.dlq`) | `auth` | internal job | `auth`'s default queue-driver queue; legacy Mediana jobs left from before the Magfa cutover each fail with `MEDIANA_DELIVERY_DISABLED`. `sms.dlq` binds `auth.commands.dlx` with routing key `sms.failed`; policy `max-length` 100000 on the `.dlq` (owner decision 2026-11-30) | `auth` `SyncLocationHierarchyFromCsvJob` | `auth` `worker-sms`; `sms.dlq` by operator replay | `accepted legacy naming` — see the exact pair and follow-up `alaa-vzkuf` below. No replacement is decided. Keep the existing publisher and worker scope. `<repo>/app/Services/Messaging/BrokerTopology.php` declares the sink |
 | `comment.jobs.outbox` | `comment` | internal job | `comment`'s own outbox relay job | `comment` | `comment` | `gap` — the queue is named `comment-events` today (`comment-service: config/events.php`, `EVENT_QUEUE`) |
 | `content.jobs.outbox` | `content` | internal job | `content`'s own outbox relay job | `content` | `content` | `gap` — the queue is named `content-events` today (`content: config/events.php`, `EVENT_QUEUE`) |
 | `content.jobs.progress` | `content` | internal job | learner-progress processing | `content` | `content` | `gap` — the queue is named `progress` today (`content: .env.example`, `CONTENT_PROGRESS_QUEUE`) |
 | `content.jobs.controlled_ops` | `content` | internal job | controlled-operations execution | `content` | `content` | `gap` — the queue is named `controlled-ops` today (`content: .env.example`, `CONTROLLED_OPS_QUEUE`) |
 | `content.jobs.ratings` | `content` | internal job | rating aggregation sweep, kept apart so it never starves other jobs | `content` | `content` | `gap` — the queue is named `ratings` today (`content: config/ratings.php`, `RATING_QUEUE`) |
-| `content.jobs.default` | `content` | internal job | unclassified Laravel jobs | `content` | `content` | `gap` — the queue is named `default` today (`.env.example:179`) |
+| `content.jobs.default` | `content` | internal job | unclassified Laravel jobs | `content` | `content` | `gap` — an active RabbitMQ `default` lane is unverified. The current RabbitMQ driver default is `content-events` (`<repo>/config/queue.php`). |
 | `notification.jobs.sms` | `notification` | internal job | legacy `notifications.consume` work during the migration window | `notification` | `notification` | `gap` — the queue is named `sms` today (`config/queue.php:80`) |
 | `notif.notification.command.sms.send_message.v1` | `notif` | command | `notif`'s shadow queue on the existing `notification.commands` exchange | any producer | `notif` | `planned` (`notif-service-go-architecture.md:255-262`) |
 | `notif.notification.command.sms.send_pattern.v1` | `notif` | command | as above, cut over last because OTP failure hurts most | any producer | `notif` | `planned` |
@@ -258,6 +262,31 @@ Not rows, verified 2026-10-10:
 - `authz-sidecar` uses no broker: a synchronous HTTP checker with no AMQP module (`authz-sidecar: go.mod:5-22`, `internal/httpserver/server.go:51-55`).
 - `authz-openfga` uses no broker: the engine is PostgreSQL-only (`authz-openfga: docker-compose.yml:27`). The queues its `verification/extraction-handoff/broker/` harness polls are non-runtime test fixtures.
 - `entitlement-api` no longer runs a broker identity probe: the projection-worker and its forged-`user_id` probe were retired with the receipt transport (one broker user per service, D-AP-13); no probe queue or routing key exists.
+
+## Legacy queue naming exceptions
+
+Owner decision, 2026-12-13. Retain the exact existing queue names below. A rename alone does
+not justify disruption to delayed jobs, failed-job replay, or existing workers. The canonical
+grammar still applies to every new name. Each exception ends when its follow-up retires the
+existing route after the applicable compatibility window and accounts for ready, unacknowledged,
+delayed, and failed jobs.
+
+| Service | Existing work queue | Existing failure queue | Registry target | Beads |
+|---|---|---|---|---|
+| Content | `content-events` | `content-events.failed` | `content.jobs.outbox` + `content.jobs.outbox.dlq` | `alaa-644qx` |
+| Content | `controlled-ops` | `controlled-ops.failed` | `content.jobs.controlled_ops` + `content.jobs.controlled_ops.dlq` | `alaa-1hj0t` |
+| Content | `progress` | `progress.failed` | `content.jobs.progress` + `content.jobs.progress.dlq` | `alaa-y46y5` |
+| Content | `ratings` | `ratings.failed` | `content.jobs.ratings` + `content.jobs.ratings.dlq` | `alaa-441tv` |
+| Comment | `comment-events` | `comment-events.failed` | `comment.jobs.outbox` + `comment.jobs.outbox.dlq` | `alaa-ronb7` |
+| Auth | `sms` | `sms.dlq` | Pending owner decision | `alaa-vzkuf` |
+
+Treat this table as registry entries for the exact existing names and owners. These exceptions
+cover naming only. Verify vhost ownership, bindings, effective dead-letter routing, and worker
+coverage under their usual requirements. Resolve a C3 finding against this table only when source evidence
+identifies an existing queue, its owning service, and the exact listed name. Record the checker's raw
+exit separately. Findings on other names and unresolved
+topology findings still require evidence. Checker support for exact registry entries is tracked
+in `alaa-xjipw`. The deferred fleet migration is `alaa-0oud7`.
 
 ## Auth System Campaign ingress
 
