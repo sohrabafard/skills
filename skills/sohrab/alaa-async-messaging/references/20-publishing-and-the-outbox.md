@@ -86,9 +86,10 @@ when more work is ready.
 
 When changing drain behavior across passes, require a regression through the relay's scheduling path.
 Fill a batch with maintenance-only work and place eligible work behind it. Assert that the batch commits
-with zero broker confirms and the relay processes the remaining work before waiting. With time to spend
-the full idle interval, assert that an empty pass waits for that interval. Cover the applicable failure
-and budget stops even when work may remain.
+with zero broker confirms and the relay processes the remaining work before waiting. Configure a larger
+poll interval. For a bounded run, leave enough time before the deadline for the full interval. Assert
+that an empty pass waits for that interval. Cover the applicable failure and budget stops even when
+work may remain.
 
 Evaluate the two rules below independently against the relay's existing run limit and watchdog.
 Keep the command's existing flags, timeouts, and supervision model.
@@ -96,7 +97,8 @@ Keep the command's existing flags, timeouts, and supervision model.
 ## Bounded relay runs
 
 Apply this rule to a relay command running with an existing positive time limit. Identify the unit of
-work from the command's contract. Set one deadline from a monotonic clock when the run loop begins.
+work from the command's contract. Use the command's existing clock to set the deadline once when the
+run loop begins.
 Before starting each unit, exit if the deadline has arrived. Include immediate continuation after
 progress in this check. Let the active unit finish under its existing limits on starting a
 publish, waiting for broker confirms, and settling outcomes.
