@@ -83,17 +83,20 @@ Both ship with every change to a consumer or dead-letter route; assertions in `r
 
 ## Gate script
 
+Run from the service root with `SKILL_DIR` set to this skill's directory.
+
 ```sh
-sh scripts/check-consumer-bounds.sh --root .
+sh "$SKILL_DIR/scripts/check-consumer-bounds.sh" --root . --evidence /path/to/broker-evidence.json
 ```
 
-- Exit **0**: no findings.
-- Exit **1**: findings with file and line. Resolve every one before reporting the change complete.
-- Exit **2**: could not determine (no broker lane or no recognisable declaration). Run the script's three
-  checks by hand and report each: an explicit prefetch at every consumer construction site, a dead-letter
-  target on every declared queue, and every broker name against the registry grammar. Exit 2 is never a pass.
+- Exit **0**: the supplied evidence passed C1–C3.
+- Exit **1**: findings; resolve each before declaring conformance.
+- Exit **2**: incomplete inputs or evidence. Record the raw exit and check manually: each consumer's
+  prefetch or bounded poll, each work queue's effective dead-letter route, and each name against the registry.
+  Report each check. Naming exceptions apply only to C3.
 
-Detection is narrow, like the kit's pooled-lane analyzer, so a constant or a wrapper escapes it.
+When preparing the evidence or interpreting an unresolved check, read `references/60-telemetry-and-proof.md`.
+Repeat `--evidence` once for each vhost in scope.
 
 ## What you report
 

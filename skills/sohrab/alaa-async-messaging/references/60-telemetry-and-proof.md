@@ -90,5 +90,41 @@ A message-plane change that does not present these has not been reviewed, whatev
 3. The dead-letter target declared for every queue the change declares.
 4. The registry row for every new broker name, merged before or with this change.
 5. The two tests above, passing, on the deployed version.
-6. `sh scripts/check-consumer-bounds.sh --root .` at exit 0, or exit 2 with the three manual check results
-   reported.
+6. The consumer-bounds checker result covering each vhost, or all three manual results when it exits 2.
+
+## Evidence for the consumer-bounds checker
+
+The checker reads worker queues and the service identity from `<repo>/deploy/service.yaml` (ServiceContract v1).
+It uses Python 3 and PyYAML. Supply one credential-free JSON file per vhost. The checker verifies configured
+worker coverage across those files.
+Collect owned queue and exchange names and intended dead-letter routes from the service's declaring source
+or native topology export. Read observed arguments, effective policies, and bindings through the broker's
+read-only inspection. Before accepting exit 0, reconcile the files against the service's declaring source and broker readback:
+all owned work, retry and failure queues, every configured consumer site, and every live push subscription on
+those queues. Include consumers outside the generated worker roles. The checker cannot discover evidence
+omitted from both inputs. It does not execute service code, contact the broker or read environment files.
+
+- `service`, `vhost`: exact service identity and inspected vhost.
+- `consumers`: each distinct consumer has an `id`, a repo-relative `source` file, `queue`, and `mode`.
+  For a deployment worker, set `workload` to its contract name if different from `id`. Set `mode: "poll"` only
+  for a proven single-message polling path. For `mode: "push"`, record the resolved integer `prefetch_count`
+  and whether source explicitly sets it (`prefetch_configured`). Record zero for an unbounded consumer.
+  Omit unknown values so the checker reports them as unresolved.
+- `subscriptions`: independently read the RabbitMQ consumer list for the vhost, filtered to the owned queues.
+  Record each subscription's unique `id`, exact `queue`, effective integer `prefetch_count` and matched configured
+  `consumer` ID. Leave the ID unset when attribution is unverified. Use an empty list only after confirming that
+  the owned queues have no push subscriptions.
+- `queues`: records have `name`, declaring `source`, observed `type`, `arguments` and RabbitMQ's
+  `effective_policy_definition`. On each live work queue, set `expected_dead_letter` to the intended
+  `queue`, `dead-letter-exchange` and `dead-letter-routing-key`. Use the empty string for the default exchange.
+  When RabbitMQ retains the message's original routing key, omit `expected_dead_letter`. The checker reports
+  unresolved. Verify the effective exchange and each original key's binding to the intended failure queue manually.
+- `exchanges`: owned `name`, declaring `source`, and observed `type`. Include each named dead-letter exchange.
+  `bindings`: observed `source` (exchange),
+  `destination`, `destination_type` and `routing_key`. Use an empty list when none apply.
+
+C1 checks each consumer. C2 checks effective routing with queue arguments, the configured target and an observed
+binding on an observed direct exchange for named destinations. C3 checks the configured operands and applies legacy exceptions only to the exact
+owner and observed work/failure pair in the registry. Readiness, retry limits, and full topology conformance
+still need their own proof. With no evidence file, configured names can still produce findings, while effective
+checks remain unresolved. Run `python3 "$SKILL_DIR/scripts/test_consumer_bounds.py"` to test the checker itself.
