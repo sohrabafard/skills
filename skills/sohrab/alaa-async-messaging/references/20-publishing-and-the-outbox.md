@@ -86,9 +86,51 @@ when more work is ready.
 
 When changing drain behavior across passes, require a regression through the relay's scheduling path.
 Fill a batch with maintenance-only work and place eligible work behind it. Assert that the batch commits
-with zero broker confirms and the relay processes the remaining work before waiting. Use a larger configured
-idle interval and assert that an empty pass waits for that interval. Cover the applicable failure and
-budget stops even when work may remain.
+with zero broker confirms and the relay processes the remaining work before waiting. With time to spend
+the full idle interval, assert that an empty pass waits for that interval. Cover the applicable failure
+and budget stops even when work may remain.
+
+Evaluate the two rules below independently against the relay's existing run limit and watchdog.
+Keep the command's existing flags, timeouts, and supervision model.
+
+## Bounded relay runs
+
+Apply this rule to a relay command running with an existing positive time limit. Identify the unit of
+work from the command's contract. Set one deadline from a monotonic clock when the run loop begins.
+Before starting each unit, exit if the deadline has arrived. Include immediate continuation after
+progress in this check. Let the active unit finish under its existing limits on starting a
+publish, waiting for broker confirms, and settling outcomes.
+
+Before each between-unit sleep, recompute the time remaining. Exit without calling the sleeper when
+the remaining time is zero or less. Otherwise, sleep for the smaller of the requested wait and the
+time remaining. For an idle pass, the requested wait is the configured poll interval. Check the
+deadline again after waking, before starting another unit.
+
+Prove this through the command's scheduling path with a controllable clock and a recording sleeper.
+For example, with a 1 s limit and a 5 s poll interval, assert these outcomes:
+
+| First pass | Expected outcome |
+|---|---|
+| Idle at 20 ms | Request a 980 ms sleep. Waking at 1000 ms or later starts no second pass. |
+| Finishes at 1300 ms | The pass completes, including any publish and settlement already in progress. No sleep or second pass. |
+| Reports progress at 1000 ms | Exit without sleeping or starting another pass. |
+
+## Supervised relay startup
+
+Apply this guard only in supervised mode when the relay has a heartbeat watchdog. Read the effective
+poll interval and heartbeat budget through the configuration used by that workload. Compare both in
+milliseconds. If the poll interval is greater than or equal to the heartbeat budget, exit nonzero
+and name both settings in full in the error. Run the guard before the first scan,
+claim, publish, or heartbeat write, including during maintenance. Compare the two configured durations
+directly, without including pass duration, an estimate, or a safety margin. Ordinary and one-shot runs
+bypass this guard and need no heartbeat configuration for it.
+
+Test the command's startup path with the workload's configuration overrides. In an Auth fixture with
+`DAEMON_HEARTBEAT_BUDGET_SECONDS=125`, `SMS_RELAY_POLL_INTERVAL_MS=124999` passes the guard and
+`125000` and `125001` fail. Change the budget to 126 s and verify that 125000 ms now passes. For
+rejected configurations, including a supervised maintenance startup, assert a nonzero exit, both
+setting names in the error, and zero scans, claims, publishes, and heartbeat writes. Verify that
+ordinary and one-shot runs bypass the guard with heartbeat configuration absent.
 
 ## Relay tuning
 

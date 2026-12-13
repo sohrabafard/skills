@@ -47,6 +47,8 @@ dispatched to RabbitMQ from a separate command.
 |---|---|
 | choose event versus command, or name a broker object | `references/10-transport-and-topology.md` |
 | publish, or design, tune, or review an outbox relay | `references/20-publishing-and-the-outbox.md` |
+| bound waits or start another unit in a relay with a run deadline | [Bounded relay runs](references/20-publishing-and-the-outbox.md#bounded-relay-runs) |
+| validate startup settings for a supervised relay with a heartbeat watchdog | [Supervised relay startup](references/20-publishing-and-the-outbox.md#supervised-relay-startup) |
 | write a consumer, set prefetch, or place its ack | `references/30-consuming-ack-and-prefetch.md` |
 | route a dead letter, or replay a DLQ | `references/40-dead-letter-and-replay.md` |
 | diagnose a stall, backlog, duplicate, stuck row, or filling DLQ | `references/50-failure-classes.md` |
