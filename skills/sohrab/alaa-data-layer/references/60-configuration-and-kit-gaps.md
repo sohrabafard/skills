@@ -22,10 +22,10 @@ is `/alaa-reliability-sla`. This file states keys and defaults only.
 
 | Key | Default | What `alaa-go-chi` does today | What that obliges |
 |---|---|---|---|
-| `REDIS_DIAL_TIMEOUT` | `1s` | no key; observed client setting in `51-redis-golang.md` | file a kit change request: the key is absent **and** the value is wrong |
-| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `250ms` | no key; observed client setting in `51-redis-golang.md` | file a kit change request for the key; the value already agrees |
-| `REDIS_MAX_RETRIES` | `-1` (disabled) | no key; observed client setting in `51-redis-golang.md` | file a kit change request for the key; the value already agrees |
-| `REDIS_POOL_SIZE` | `32` | no key; observed client setting in `51-redis-golang.md` | file a kit change request for the key; the value already agrees |
+| `REDIS_DIAL_TIMEOUT` | `1s` | key exists; same default | nothing |
+| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `250ms` | key exists; its default is `10s` | the default is an open divergence, item 1 of the last section; until it is settled, bound each cache read as `51-redis-golang.md` states |
+| `REDIS_MAX_RETRIES` | `-1` (disabled) | key exists; same default | nothing |
+| `REDIS_POOL_SIZE` | `32` | key exists; same default | nothing |
 | `PG_STATEMENT_TIMEOUT` | `30s` on the runtime lane, `0` on the migrate lane | absent; `pgkit` sets no `statement_timeout` anywhere | file a kit change request |
 | `PG_LOCK_TIMEOUT` | `3s` | absent | file a kit change request |
 | `PG_IDLE_IN_TX_TIMEOUT` | `10s` | absent | file a kit change request |
@@ -47,9 +47,8 @@ request could already afford, so 250 ms is a correct ceiling there.
 
 **Retries stay disabled at the command layer.** Inside a 250 ms budget, behind a decorator whose miss path already
 falls through to Postgres, a command retry only doubles latency before arriving at the same fallback. Retry belongs
-at dial, where a fresh connection can succeed where the last one failed. For the observed dial-retry setting and
-kit invariant enforcement, read `51-redis-golang.md`; changing that policy needs a key and a change request,
-not a URL query parameter.
+at dial, where a fresh connection can succeed where the last one failed. `REDIS_MAX_RETRIES` governs command retries only;
+the dial retry has no key, so changing it needs a change request, not a URL query parameter.
 
 **`PG_STATEMENT_TIMEOUT` is a backstop, not a request budget.** A repository on the request path still passes a
 tighter per-query deadline with `context.WithTimeout`, which pgx honours by cancelling the query. The server-side
@@ -65,8 +64,7 @@ legitimately run for hours, and a timeout there aborts a migration mid-flight.
 - Postgres runtime: `PG_DSN`, or the components `PG_HOST`, `PG_PORT`, `PG_USER`, `PG_PASS`, `PG_DATABASE`,
   `PG_SSLMODE`; the matching `PG_MIGRATE_*` set for the migrate lane; `PG_SCALE_TIER` (default `small`),
   `PG_PGBOUNCER_COMPAT` (default `false`), `PG_MAX_CONNS` (default `20`).
-- Redis: `51-redis-golang.md` owns the observed key inventory and compiled client settings; the missing
-  tuning-key obligations remain in the table above.
+- Redis: `51-redis-golang.md` owns the key inventory, the accepted ranges and the client settings.
 - ClickHouse: `CLICKHOUSE_ADDR`, `CLICKHOUSE_DATABASE`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`,
   `CLICKHOUSE_DIAL_TIMEOUT`. A blank `CLICKHOUSE_ADDR` means the lane is absent.
 - Outbox: `OUTBOX_BATCH` (default `100`) and `OUTBOX_TICK` (default `500ms`), `outboxkit/config.go:10-14`. That is
@@ -113,9 +111,9 @@ Where a value here and a value in `alaa-services-contract` `references/22-failur
 disagree, that contract file is the fleet registry and the reconciliation is a change to it, filed through
 `/alaa-services-contract`. Two are open today, both observed rather than inferred:
 
-1. `22-…` records the service-to-Redis single-command hop as `500 ms` connect and `1000 ms` per attempt with no
-   retries, while the observed kit settings in `51-redis-golang.md` differ. The command budgets agree in intent and differ in
-   number; the dial budget differs in both.
+1. The budget of one Redis command has three values: `1000 ms` in `22-…`, `250ms` in the table above, and the kit default of
+   `10s` in `51-redis-golang.md`. The owner decides which one stands (Beads `alaa-dvuwz`). The connect budget, `1000 ms`, and
+   the disabled retries agree.
 2. `22-…` records `25` maximum open connections for a Go service, while `configkit/keys.go:39,103` defaults
    `PG_MAX_CONNS` to `20`.
 

@@ -70,7 +70,7 @@ Verify against a primary source before acting when the task mentions:
   Redis server 8.x) were recorded 2026-07 and were not re-verified when this file was last written. Confirm each
   named cache API exists in the service's installed version before writing it into code.
 - The kit facts in this skill were read from `alaa-go-chi` source on 2026-07-26, with file and line cited at each
-  claim. Line numbers drift with every kit release; the file and the symbol are the durable part of the citation.
+  claim, unless the claim states a later date. Line numbers drift with every kit release; the file and the symbol are the durable part of the citation.
 
 ## One example, because it is the mistake that costs most
 
