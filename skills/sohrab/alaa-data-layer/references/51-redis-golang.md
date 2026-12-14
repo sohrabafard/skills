@@ -4,12 +4,11 @@ Read this when a Go service adds or changes Redis usage: a cache in front of a r
 idempotency key, or a rate limiter.
 
 This file owns the observed facts about the `rediskit` client: its timeout, retry and pool settings, TTL, miss,
-readiness and optional mechanisms.
-They were read from `alaa-go-chi` source on 2026-07-26, and the client settings again at v1.33.2 on 2026-12-15, not from
-a design document or a decision log. Re-read the cited file before repeating a claim; `references/source-map.md` says which claims
-are version-sensitive. Cache-aside shape, key naming, serialization, and the Go cache test list are
-`/alaa-golang` `references/61-redis-cache-layer.md`; that file is the pattern authority and this
-one does not restate it.
+readiness and optional mechanisms. They were read from `alaa-go-chi` source on 2026-07-26, and the client
+settings again at v1.33.2 on 2026-12-15, not from a design document or a decision log. Re-read the cited file
+before repeating a claim; `references/source-map.md` says which claims are version-sensitive. Cache-aside shape,
+key naming, serialization, and the Go cache test list are `/alaa-golang` `references/61-redis-cache-layer.md`;
+that file is the pattern authority and this one does not restate it.
 
 ## Platform policy — cache database reads, not computation
 

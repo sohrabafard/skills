@@ -147,8 +147,8 @@ Invalidate precisely and on events; never flush globally. The policy is in
   model event.
 - **One synchronous listener maps the event to tags and calls `CacheTags::flushAfterCommit`.** For each connection, the
   package collects all calls of one transaction into one Redis delete. It flushes after the commit, and also when the
-  outcome of the commit is unknown. A rollback flushes nothing. This satisfies *Invalidation flow* of `40-redis-verification-and-anti-patterns.md`, although
-  the call itself runs while the transaction is open.
+  outcome of the commit is unknown. A rollback flushes nothing. This satisfies *Invalidation flow* of
+  `40-redis-verification-and-anti-patterns.md`, although the call itself runs while the transaction is open.
 - **Never delay that event or that listener:** no `ShouldDispatchAfterCommit`, no `ShouldHandleEventsAfterCommit` and no
   queue. Reason: Laravel drops a delayed event when the commit throws, and a commit that did land then flushes nothing.
   `/alaa-laravel-architecture` `references/30-events-and-outbox-seam.md` states this exception to its ordering rule.
