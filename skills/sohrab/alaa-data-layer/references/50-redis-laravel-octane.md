@@ -54,8 +54,9 @@ for the repository policy and the decorator pattern. Add caching afterwards.
   timeouts, retries, persistence, serializer or compression differ from the ones it requires. Take every setting of that
   connection from its `docs/readme/10-install-and-configure.md`, never from this list.
 - Set explicit `timeout` (connect) and `read_timeout`; the driver defaults are far longer than any request budget.
-  The values are the contract file's, except on a connection that serves cache reads: its `read_timeout` is the only bound of
-  the read, so set it through env well below the request deadline.
+  The values are the contract file's, *The waits inside one request*. A connection that serves the cache takes the cache wait as
+  its `read_timeout`, and every other connection takes the wait of one Redis command. Until a release of
+  `alaa/cache-tags-laravel` accepts the cache wait, set the 1 second maximum that v0.2.0 allows.
 - Use **separate Redis connections**, and separate logical databases or instances, for cache, sessions, queues, and
   locks. Reason: a `FLUSHDB` or an eviction storm on one concern must not destroy the others.
 - Set `prefix` per application and environment. An unprefixed keyspace shared between services produces
@@ -160,9 +161,10 @@ Invalidate precisely and on events; never flush globally. The policy is in
   while Laravel ends a commit, and a job that waits for a commit can then be lost. The job passes the keys unchanged to
   `CacheTags::flushKeys`, releases itself on `false`, and ends after the longest `maxTtl` of the service, because no old
   answer lives longer. Without a handler, only the TTL bounds the old answer.
-- **After a Redis failure, the worker pauses for five seconds.** Its reads skip Redis, and a flush after a commit goes
-  straight to the handler. Without a handler, that flush still tries Redis. The package logs nothing for a flush that the
-  handler takes during the pause, so count the calls in the handler.
+- **After a Redis failure, the worker pauses:** five seconds, fixed in v0.2.0. The contract value needs a later release.
+  Its reads skip Redis, and a flush after a commit goes straight to the handler. Without a handler, that flush still
+  tries Redis. The package logs nothing for a flush that the handler takes during the pause, so count the calls in the
+  handler.
 - The package still has no durable delivery: a worker that ends between the commit and the handler loses the flush. The
   flush is therefore enough only for an entry TTL inside the freshness budget, with or without a handler. For a longer TTL,
   apply the *Freshness rule* of `40-redis-verification-and-anti-patterns.md`.
@@ -195,9 +197,8 @@ fail-closed question are in `40-redis-verification-and-anti-patterns.md`; below 
    run the database read once. Keep that read outside the `try`: a database error is not a cache error, and catching it
    would run the query twice. The `failover` store of item 1 does not fit tags, because its stores hold different ids; the
    package accepts only a store with the `redis` driver.
-4. **Fail fast, not slow**: short connect and read timeouts plus phpredis retry with decorrelated jitter, so a
-   hanging Redis costs milliseconds per request rather than seconds. Whether a long outage additionally warrants a
-   breaker, and how to shape it, is `/alaa-reliability-sla`
+4. **Bound the wait**: explicit connect and read timeouts, so that a hanging Redis leaves time for Postgres. Whether a
+   long outage additionally warrants a breaker, and how to shape it, is `/alaa-reliability-sla`
    `references/30-breakers-and-bulkheads.md`; the values are `alaa-services-contract` `references/22-…`.
 5. **Boot safety**: with the boot and register discipline above, a Redis outage cannot stop a worker from booting.
 6. **Recovery**: lazy connections and the failover order restore caching automatically. Expect a cold-cache

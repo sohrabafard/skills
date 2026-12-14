@@ -288,6 +288,13 @@ Evidence and open owner questions for #22:
   enforcement bridge and says that it matches `purpose` to the route. Gateway source compares `purpose` to
   nothing. **Open, for the `auth` owner:** correct that document.
 
+One row was added on 2026-12-15, when the owner raised the waits inside one request. The tools were read at `alaa-go-chi`
+v1.33.2, `alaa/cache-tags-laravel` v0.2.0 and the working trees of that day. Deployment was not checked.
+
+| # | Rule | Owning file | Conforms | Does not conform |
+|---|---|---|---|---|
+| 23 | The waits inside one request and their five rules | `22-failure-load-and-deprecation-contract.md` | rule 3 in the kit and rule 5 in deploy are checked | kit: request budget 30 s, write timeout 35 s, `REDIS_CALL_TIMEOUT` maximum 10 s; `alaa/cache-tags-laravel`: maximum 1 s, pause fixed at 5 s; `gateway`: 60 s; `auth`, `content`, `comment`, `news`, `entitlement-api`: handler budget 30 s; rules 1 and 2 are checked nowhere |
+
 Corrections to note, because the evidence did not support the first reading:
 - #3: `entitlement-api` is keyset (`cursor` and `limit` reach the query services), but its survey shows
   responses wrapped only as `{"data":...}` by `writeData`; a `meta.next_cursor` field is not evidenced. It is

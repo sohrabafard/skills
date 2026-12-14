@@ -44,9 +44,10 @@ who implements it. The kit facts in this section were read from `alaa-go-chi` v1
 - **`rediskit` v1.33.0 or later:** use `rediskit.Tags` and `rediskit.TaggedRead`. Write no tag code, and put no
   `singleflight`, retry or second client around them. Before you wire a read or a flush, read
   `alaa-go-chi: docs/rediskit.md`, section *Cache tags*, at the version that `go.mod` pins. It owns the API, the limits,
-  the failure table and the way to recognize a commit whose outcome is unknown. Set `TagsConfig.ReadBudget` well below the
-  request deadline. It bounds the wait for Redis before the load and again at the store. The default `REDIS_CALL_TIMEOUT`
-  of 10 s gives no fast fallback.
+  the failure table and the way to recognize a commit whose outcome is unknown. Set `TagsConfig.ReadBudget` to the cache
+  wait and `TagsConfig.FailureBackoff` to the cache pause of `/alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*, each from env. `ReadBudget` bounds
+  the wait for Redis before the load and again at the store.
 - **`rediskit` before v1.33.0:** it has no tags. Adopt them with a kit upgrade through `/alaa-go-chi-development`. Until
   then, keep the current invalidation and add no cached answer that a write must drop before its TTL. Never register a key
   for each user or role in `rediskit.Invalidator`: its keys are a finite set fixed at boot, and they never expire.
@@ -123,15 +124,17 @@ The four keys exist from v1.10.0. Before v1.23.0 the call default was `250ms`, s
 fallback slower unless the service bounds its calls. The connection keys are `REDIS_URL`, or `REDIS_HOST`, `REDIS_PORT`,
 `REDIS_USER`, `REDIS_PASS` and `REDIS_DB`.
 
-The kit applies `REDIS_CALL_TIMEOUT` on top of the context of each call, and the shorter of the two governs. With the 10 s
-default, a Redis that does not answer can use the whole request deadline and leave no time for Postgres. Bound the wait by the
-API that you call:
+The contract value of `REDIS_CALL_TIMEOUT` is 20 s. v1.33.2 refuses more than 10 s at boot, so keep 10 s until the kit release
+that accepts 20 s.
 
-- **`Cache.Get`, `Set`, `Delete`:** pass a child context of the request with a deadline well below the request deadline. Run
-  the Postgres read on the request context, never on that child.
+The kit applies `REDIS_CALL_TIMEOUT` on top of the context of each call, and the shorter of the two governs. A cache read takes
+the shorter cache wait of the contract. Set it by the API that you call:
+
+- **`Cache.Get`, `Set`, `Delete`:** pass a child context of the request whose timeout is the cache wait. Run the
+  Postgres read on the request context, never on that child.
 - **`TaggedRead`:** pass the request context unchanged, because the load runs on it. `ReadBudget` bounds Redis.
 - **`CachedRead`:** pass the request context unchanged, because the load runs on it. It has no Redis budget of its own (Beads
-  `alaa-o3vb2`, read 2026-12-15), so set `REDIS_CALL_TIMEOUT` well below the request deadline in a service that uses it.
+  `alaa-o3vb2`, read 2026-12-15), so a service that uses it sets `REDIS_CALL_TIMEOUT` to the cache wait.
 
 ## Degraded mode — Redis down must not take the service down
 

@@ -23,7 +23,8 @@ is `/alaa-reliability-sla`. This file states keys and defaults only.
 | Key | Default | What `alaa-go-chi` does today | What that obliges |
 |---|---|---|---|
 | `REDIS_DIAL_TIMEOUT` | `1s` | key exists; same default | nothing |
-| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `10s` (owner decision, 2026-12-15) | key exists; same default | bound each cache read as `51-redis-golang.md` states |
+| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `20s` | key exists; default and maximum are `10s` | file a kit change request for the default and the maximum |
+| the cache wait and the cache pause | `10s` and `30s` | no key; `TagsConfig.ReadBudget` and `TagsConfig.FailureBackoff` take a value from the service | file a kit change request for the two keys; until then the service reads its own keys |
 | `REDIS_MAX_RETRIES` | `-1` (disabled) | key exists; same default | nothing |
 | `REDIS_POOL_SIZE` | `32` | key exists; same default | nothing |
 | `PG_STATEMENT_TIMEOUT` | `30s` on the runtime lane, `0` on the migrate lane | absent; `pgkit` sets no `statement_timeout` anywhere | file a kit change request |
@@ -43,8 +44,9 @@ handshake, and TLS where it is enabled, and on a cloud network that routinely ex
 command budget therefore fails the first request after every worker recycle, pod start, and connection reap; the
 symptom looks like a random burst of cache errors and reproduces only under load.
 
-**The call budget of 10 s is a ceiling, not the wait of a cache read.** It also covers the wait for a pool connection. A cache
-read that misses its bound falls back to Postgres, so it needs a much shorter bound of its own.
+**A cache read waits less than another Redis command.** A cache read that misses its bound falls back to Postgres, which needs
+the rest of the request. `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`, *The waits inside
+one request*, owns the Redis values and the rules that keep their sum inside the request.
 
 **Retries stay disabled at the command layer.** Behind a decorator whose miss path already falls through to
 Postgres, a command retry only adds latency before arriving at the same fallback. Retry belongs
