@@ -54,7 +54,8 @@ for the repository policy and the decorator pattern. Add caching afterwards.
   timeouts, retries, persistence, serializer or compression differ from the ones it requires. Take every setting of that
   connection from its `docs/readme/10-install-and-configure.md`, never from this list.
 - Set explicit `timeout` (connect) and `read_timeout`; the driver defaults are far longer than any request budget.
-  The values are the contract file's.
+  The values are the contract file's, except on a connection that serves cache reads: its `read_timeout` is the only bound of
+  the read, so set it through env well below the request deadline.
 - Use **separate Redis connections**, and separate logical databases or instances, for cache, sessions, queues, and
   locks. Reason: a `FLUSHDB` or an eviction storm on one concern must not destroy the others.
 - Set `prefix` per application and environment. An unprefixed keyspace shared between services produces

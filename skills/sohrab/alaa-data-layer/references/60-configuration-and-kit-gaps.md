@@ -23,7 +23,7 @@ is `/alaa-reliability-sla`. This file states keys and defaults only.
 | Key | Default | What `alaa-go-chi` does today | What that obliges |
 |---|---|---|---|
 | `REDIS_DIAL_TIMEOUT` | `1s` | key exists; same default | nothing |
-| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `250ms` | key exists; its default is `10s` | the default is an open divergence, item 1 of the last section; until it is settled, bound each cache read as `51-redis-golang.md` states |
+| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `10s` (owner decision, 2026-12-15) | key exists; same default | bound each cache read as `51-redis-golang.md` states |
 | `REDIS_MAX_RETRIES` | `-1` (disabled) | key exists; same default | nothing |
 | `REDIS_POOL_SIZE` | `32` | key exists; same default | nothing |
 | `PG_STATEMENT_TIMEOUT` | `30s` on the runtime lane, `0` on the migrate lane | absent; `pgkit` sets no `statement_timeout` anywhere | file a kit change request |
@@ -38,15 +38,16 @@ invisible to that review.
 
 ## Why these numbers and not others
 
-**A 250 ms dial budget is wrong; a 250 ms read and write budget is right.** Dialling covers DNS resolution, the TCP
+**Dial has its own budget, and 250 ms is too short for it.** Dialling covers DNS resolution, the TCP
 handshake, and TLS where it is enabled, and on a cloud network that routinely exceeds 250 ms. Folding dial into the
 command budget therefore fails the first request after every worker recycle, pod start, and connection reap; the
-symptom looks like a random burst of cache errors and reproduces only under load. A read or a write on an
-already-open connection is one round trip, and the fallback when it misses the budget is a Postgres query the
-request could already afford, so 250 ms is a correct ceiling there.
+symptom looks like a random burst of cache errors and reproduces only under load.
 
-**Retries stay disabled at the command layer.** Inside a 250 ms budget, behind a decorator whose miss path already
-falls through to Postgres, a command retry only doubles latency before arriving at the same fallback. Retry belongs
+**The call budget of 10 s is a ceiling, not the wait of a cache read.** It also covers the wait for a pool connection. A cache
+read that misses its bound falls back to Postgres, so it needs a much shorter bound of its own.
+
+**Retries stay disabled at the command layer.** Behind a decorator whose miss path already falls through to
+Postgres, a command retry only adds latency before arriving at the same fallback. Retry belongs
 at dial, where a fresh connection can succeed where the last one failed. `REDIS_MAX_RETRIES` governs command retries only;
 the dial retry has no key, so changing it needs a change request, not a URL query parameter.
 
@@ -109,12 +110,9 @@ budget in any case.
 
 Where a value here and a value in `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`
 disagree, that contract file is the fleet registry and the reconciliation is a change to it, filed through
-`/alaa-services-contract`. Two are open today, both observed rather than inferred:
+`/alaa-services-contract`. One was observed and is recorded here:
 
-1. The budget of one Redis command has three values: `1000 ms` in `22-…`, `250ms` in the table above, and the kit default of
-   `10s` in `51-redis-golang.md`. The owner decides which one stands (Beads `alaa-dvuwz`). The connect budget, `1000 ms`, and
-   the disabled retries agree.
-2. `22-…` records `25` maximum open connections for a Go service, while `configkit/keys.go:39,103` defaults
+1. `22-…` records `25` maximum open connections for a Go service, while `configkit/keys.go:39,103` defaults
    `PG_MAX_CONNS` to `20`.
 
 Do not pick a side inside a service. Record which value the service runs on, and file the reconciliation.

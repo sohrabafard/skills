@@ -26,9 +26,9 @@ conditional — no cache is "critical enough" to fail a request, because a cache
 truth wearing a cache's name, and that design belongs to `/alaa-data-layer` before any code is written.
 
 **Forbidden:** a retry loop, a backoff wrapper, or an extended timeout around a kit Redis call. The client already
-decided not to retry, and re-adding retries multiplies latency during exactly the incident the fast failure was
-designed for. **Rule:** pass a context derived from the request (`45-failure-behavior-at-the-call-site.md` section 2), with the
-shorter deadline that `/alaa-data-layer` `references/51-redis-golang.md` requires, and let the call fail.
+decided not to retry, and re-adding retries multiplies latency during exactly the incident that the fallback exists
+for. **Rule:** pass a context of the request (`45-failure-behavior-at-the-call-site.md` section 2), bound the Redis wait as
+`/alaa-data-layer` `references/51-redis-golang.md` states for the kit API that you call, and let the call fail.
 
 **Rule:** service behavior must match the kit's readiness promise in `/alaa-data-layer`
 `references/51-redis-golang.md`; a service that cannot serve without Redis contradicts that promise.

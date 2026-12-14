@@ -14,7 +14,9 @@ or gone?
 - **A cache read or write error never fails the request.** The path falls through to the source of truth. This is
   also a contract obligation: `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`
   requires that a dependency marked `required: false` in `/api/ready` not fail a product request.
-- **Redis calls are bounded so a sick Redis costs milliseconds.** Why a timeout, a retry budget, a backoff, or a
+- **Redis calls are bounded so a sick Redis costs milliseconds.** The default ceiling of one command is too long for that, so a
+  cache read has its own bound, well below the request deadline. `51-redis-golang.md` and `50-redis-laravel-octane.md` state
+  how to set it. Why a timeout, a retry budget, a backoff, or a
   breaker exists and how to shape it is `/alaa-reliability-sla`. The env keys and
   defaults for the Redis budgets are `60-configuration-and-kit-gaps.md`; observed kit settings and their
   re-verification are `51-redis-golang.md`. This file states no number.

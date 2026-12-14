@@ -123,10 +123,15 @@ The four keys exist from v1.10.0. Before v1.23.0 the call default was `250ms`, s
 fallback slower unless the service bounds its calls. The connection keys are `REDIS_URL`, or `REDIS_HOST`, `REDIS_PORT`,
 `REDIS_USER`, `REDIS_PASS` and `REDIS_DB`.
 
-Pass each call a context derived from the request context. The kit applies `REDIS_CALL_TIMEOUT` on top, and the shorter of the
-two governs. With the 10 s default, a Redis that does not answer can use the whole request deadline and leave no time for
-Postgres. Give a cache call outside `TaggedRead` a deadline well below the request deadline; `TaggedRead` takes it from
-`ReadBudget`.
+The kit applies `REDIS_CALL_TIMEOUT` on top of the context of each call, and the shorter of the two governs. With the 10 s
+default, a Redis that does not answer can use the whole request deadline and leave no time for Postgres. Bound the wait by the
+API that you call:
+
+- **`Cache.Get`, `Set`, `Delete`:** pass a child context of the request with a deadline well below the request deadline. Run
+  the Postgres read on the request context, never on that child.
+- **`TaggedRead`:** pass the request context unchanged, because the load runs on it. `ReadBudget` bounds Redis.
+- **`CachedRead`:** pass the request context unchanged, because the load runs on it. It has no Redis budget of its own (Beads
+  `alaa-o3vb2`, read 2026-12-15), so set `REDIS_CALL_TIMEOUT` well below the request deadline in a service that uses it.
 
 ## Degraded mode — Redis down must not take the service down
 

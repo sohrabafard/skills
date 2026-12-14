@@ -134,7 +134,11 @@ reason in its own repository docs.
 | `authz-sidecar` -> OpenFGA `check` | within the total | `2000 ms` | none |
 | Service -> RabbitMQ publish, waiting for the broker acknowledgement | `1000 ms` | `5000 ms` | per the retry budget below |
 | Service -> one `/api/ready` dependency probe | `500 ms` | `2000 ms` | none |
-| Service -> Redis, single command | `1000 ms` | `1000 ms` | none |
+| Service -> Redis, single command | `1000 ms` | `10000 ms` | none |
+
+The Redis value is the ceiling of one command (owner decision, 2026-12-15) and is set through env like every row here. It is
+not the wait of a cache read: `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md` routes to the shorter
+bound that leaves time for the origin.
 
 The two authorization hops are deploy-tuned defaults, not load-tested constants. The gateway hop is the chart
 value `authzSidecar.timeouts.connectSeconds` and `serverSeconds` (gateway `charts/gateway/values.yaml`); the
