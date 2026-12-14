@@ -26,9 +26,9 @@ conditional — no cache is "critical enough" to fail a request, because a cache
 truth wearing a cache's name, and that design belongs to `/alaa-data-layer` before any code is written.
 
 **Forbidden:** a retry loop, a backoff wrapper, or an extended timeout around a kit Redis call. The client already
-decided not to retry, and re-adding retries multiplies latency during exactly the incident the fast failure was
-designed for. **Rule:** pass the request-scoped context (`45-failure-behavior-at-the-call-site.md` section 2) and let
-the call fail.
+decided not to retry, and re-adding retries multiplies latency during exactly the incident that the fallback exists
+for. **Rule:** pass a context of the request (`45-failure-behavior-at-the-call-site.md` section 2), bound the Redis wait as
+`/alaa-data-layer` `references/51-redis-golang.md` states for the kit API that you call, and let the call fail.
 
 **Rule:** service behavior must match the kit's readiness promise in `/alaa-data-layer`
 `references/51-redis-golang.md`; a service that cannot serve without Redis contradicts that promise.
@@ -58,11 +58,17 @@ log. **Rule:** branch on the kit's miss signal, fall through to the source of tr
 
 ## Keys
 
-**Rule:** build every key in one exported function per entity, in the package that owns the cached data:
+**Rule:** build every key from the template that `/alaa-services-contract` `references/29-redis-key-registry.md` registers for
+it, in one function per entity, in the package that owns the cached data. `rediskit.TaggedRead` builds the keys of its own
+answers. For any other key on the kit, use `rediskit.NewKeyspace`:
 
 ```go
-func UserByIDKey(projectID uuid.UUID, userID int64) string {
-    return "v1:project:" + projectID.String() + ":user:" + strconv.FormatInt(userID, 10)
+// Boot: profiles, err := rediskit.NewKeyspace("courses-api", appEnv, "user-profile", 1)
+//
+// Key returns courses-api:<env>:<project_id>:user-profile:<question_hmac>:v1. questionHMAC is the keyed "Entry digest" of
+// the registry, because a user id never enters a key in clear.
+func (c *ProfileCache) Key(projectID idkit.ID, questionHMAC string) (string, error) {
+    return c.profiles.Key(projectID, questionHMAC)
 }
 ```
 

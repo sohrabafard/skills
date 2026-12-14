@@ -4,12 +4,11 @@ Read this when a Go service adds or changes Redis usage: a cache in front of a r
 idempotency key, or a rate limiter.
 
 This file owns the observed facts about the `rediskit` client: its timeout, retry and pool settings, TTL, miss,
-readiness and optional mechanisms.
-They were read from `alaa-go-chi` source on 2026-07-26, not from a design document
-or a decision log. Re-read the cited file before repeating a claim; `references/source-map.md` says which claims
-are version-sensitive. Cache-aside shape, key naming, serialization, and the Go cache test list are
-`/alaa-golang` `references/61-redis-cache-layer.md`; that file is the pattern authority and this
-one does not restate it.
+readiness and optional mechanisms. They were read from `alaa-go-chi` source on 2026-07-26, and the client
+settings again at v1.33.2 on 2026-12-15, not from a design document or a decision log. Re-read the cited file
+before repeating a claim; `references/source-map.md` says which claims are version-sensitive. Cache-aside shape,
+key naming, serialization, and the Go cache test list are `/alaa-golang` `references/61-redis-cache-layer.md`;
+that file is the pattern authority and this one does not restate it.
 
 ## Platform policy — cache database reads, not computation
 
@@ -45,7 +44,10 @@ who implements it. The kit facts in this section were read from `alaa-go-chi` v1
 - **`rediskit` v1.33.0 or later:** use `rediskit.Tags` and `rediskit.TaggedRead`. Write no tag code, and put no
   `singleflight`, retry or second client around them. Before you wire a read or a flush, read
   `alaa-go-chi: docs/rediskit.md`, section *Cache tags*, at the version that `go.mod` pins. It owns the API, the limits,
-  the failure table and the way to recognize a commit whose outcome is unknown.
+  the failure table and the way to recognize a commit whose outcome is unknown. Set `TagsConfig.ReadBudget` to the cache
+  wait and `TagsConfig.FailureBackoff` to the cache pause of `/alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*, each from env. `ReadBudget` bounds
+  the wait for Redis before the load and again at the store.
 - **`rediskit` before v1.33.0:** it has no tags. Adopt them with a kit upgrade through `/alaa-go-chi-development`. Until
   then, keep the current invalidation and add no cached answer that a write must drop before its TTL. Never register a key
   for each user or role in `rediskit.Invalidator`: its keys are a finite set fixed at boot, and they never expire.
@@ -98,33 +100,41 @@ func (l *CacheListener) GrantChanged(ctx context.Context, event GrantChanged) {
 
 ## Use the kit client; do not construct your own
 
-`rediskit.NewClient` is the only Redis client a kit consumer builds. `rediskit/config.go:84-85` states that the
-timeout, retry, and connection budgets are kit invariants that a deployment URL must not weaken, and
-`config.go:86-99` overrides them on every construction. Writing `redis.NewClient(&redis.Options{...})` in a service
+`rediskit.NewClient` is the only Redis client a kit consumer builds, from the `Config` that `rediskit.ConfigFrom` returns.
+A `REDIS_*` key tunes a budget inside a range that the kit validates at boot; a value outside it stops the start. A query
+parameter in the connection URL changes no budget, because `options()` in `rediskit/config.go` overrides it on every
+construction. Writing `redis.NewClient(&redis.Options{...})` in a service
 therefore produces a second, unreviewed timeout policy on the same shared Redis.
 
-What the kit fixes today, read from source:
+What the kit sets, read from `rediskit/config.go` and `configkit/redisbounds.go`:
 
-| Setting | Value in the kit | Where |
+| Setting | Default in the kit | Key and accepted range |
 |---|---|---|
-| DialTimeout, ReadTimeout, WriteTimeout, PoolTimeout | all `250ms`, one constant | `rediskit/config.go:15,87-90` |
-| MaxRetries | `-1`, retries disabled | `rediskit/config.go:91` |
-| MinRetryBackoff, MaxRetryBackoff | `-1` | `rediskit/config.go:92-93` |
-| DialerRetries | `1` | `rediskit/config.go:94` |
-| PoolSize, MaxIdleConns | `32` | `rediskit/config.go:20,54,96-97` |
-| MaxActiveConns | `32`, equal to PoolSize | `rediskit/config.go:23,98` |
-| MaxConcurrentDials | `4` | `rediskit/config.go:25,99` |
-| MinIdleConns, ConnMaxIdleTime | never set | absent from `rediskit/config.go` |
-| ContextTimeoutEnabled | `true` | `rediskit/config.go:86` |
+| DialTimeout | `1s` | `REDIS_DIAL_TIMEOUT`, `100ms` to `10s` |
+| ReadTimeout, WriteTimeout, PoolTimeout, and the ceiling of each command | `10s` | `REDIS_CALL_TIMEOUT`, `50ms` to `10s` |
+| MaxRetries | `-1`, retries disabled | `REDIS_MAX_RETRIES`, `-1` to `10` |
+| PoolSize, MaxIdleConns, MaxActiveConns | `32` | `REDIS_POOL_SIZE`, `1` to `512` |
+| MaxConcurrentDials | `4`, or PoolSize when that is smaller | derived from `REDIS_POOL_SIZE` |
+| MinRetryBackoff, MaxRetryBackoff | `-1` | none |
+| DialerRetries | `1` | none |
+| MinIdleConns, ConnMaxIdleTime | never set | none |
+| ContextTimeoutEnabled | `true` | none |
 
-Two consequences follow and neither is optional. The dial budget is 250 ms, which is below what DNS plus TCP plus
-TLS costs on a cloud network, so the first command after a pod start or a connection reap can fail on dial alone —
-treat that as an expected degradation until `REDIS_DIAL_TIMEOUT` exists, and do not compensate with a retry loop.
-The env keys and the corrective change requests are in `60-configuration-and-kit-gaps.md`; the only Redis keys that
-exist today are `REDIS_URL`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASS`, `REDIS_DB`.
+The four keys exist from v1.10.0. Before v1.23.0 the call default was `250ms`, so a kit upgrade across that version makes the
+fallback slower unless the service bounds its calls. The connection keys are `REDIS_URL`, or `REDIS_HOST`, `REDIS_PORT`,
+`REDIS_USER`, `REDIS_PASS` and `REDIS_DB`.
 
-Pass a per-call context derived from the request context. `rediskit` applies its own 250 ms ceiling on top
-(`rediskit/client.go:80-82`), so a request that has less budget left than that still governs.
+The contract value of `REDIS_CALL_TIMEOUT` is 20 s. v1.33.2 refuses more than 10 s at boot, so keep 10 s until the kit release
+that accepts 20 s.
+
+The kit applies `REDIS_CALL_TIMEOUT` on top of the context of each call, and the shorter of the two governs. A cache read takes
+the shorter cache wait of the contract. Set it by the API that you call:
+
+- **`Cache.Get`, `Set`, `Delete`:** pass a child context of the request whose timeout is the cache wait. Run the
+  Postgres read on the request context, never on that child.
+- **`TaggedRead`:** pass the request context unchanged, because the load runs on it. `ReadBudget` bounds Redis.
+- **`CachedRead`:** pass the request context unchanged, because the load runs on it. It has no Redis budget of its own (Beads
+  `alaa-o3vb2`, read 2026-12-15), so a service that uses it sets `REDIS_CALL_TIMEOUT` to the cache wait.
 
 ## Degraded mode — Redis down must not take the service down
 

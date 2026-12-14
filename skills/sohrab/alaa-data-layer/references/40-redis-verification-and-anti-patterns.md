@@ -14,10 +14,13 @@ or gone?
 - **A cache read or write error never fails the request.** The path falls through to the source of truth. This is
   also a contract obligation: `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`
   requires that a dependency marked `required: false` in `/api/ready` not fail a product request.
-- **Redis calls are bounded so a sick Redis costs milliseconds.** Why a timeout, a retry budget, a backoff, or a
-  breaker exists and how to shape it is `/alaa-reliability-sla`. The env keys and
-  defaults for the Redis budgets are `60-configuration-and-kit-gaps.md`; observed kit settings and their
-  re-verification are `51-redis-golang.md`. This file states no number.
+- **Redis calls are bounded so a sick Redis leaves time for Postgres.** A cache read has its own fixed bound, and a
+  failure starts a pause in which the process skips the cache. The values are `/alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*; `51-redis-golang.md` and
+  `50-redis-laravel-octane.md` state how to set them. Why a timeout, a retry budget, a backoff, or a breaker exists and
+  how to shape it is `/alaa-reliability-sla`. The env keys and defaults for the Redis budgets are
+  `60-configuration-and-kit-gaps.md`; observed kit settings and their re-verification are `51-redis-golang.md`. This
+  file states no number.
 - **Nothing connects to Redis at process start or framework boot as a precondition for serving.** Connections stay
   lazy and probe failures stay non-fatal, so a Redis outage cannot stop workers from booting.
 - **Every lock and every limiter states its behaviour when Redis is unreachable, at its call site.** The deciding
@@ -93,6 +96,18 @@ value is a random id. `/alaa-services-contract` `references/29-redis-key-registr
 format and the digest, and its section *Cached answers* lists what each service already caches and which tags flush it.
 Read that list before you add a cache or an invalidation.
 
+### The mechanism in one view
+
+- **Postgres is the truth.** Redis holds two kinds of keys: entries and tags.
+- **An entry** holds one answer and the tag ids that were obtained before its load. **A tag key** holds one random id.
+- **A read** is a hit only when every id in the entry equals the current id of its tag. Anything else is a miss, and
+  Postgres answers (*Order of operations*).
+- **A flush** deletes tag keys only, never entries, so its cost follows the number of tags and not of answers. The dead
+  entries end by their TTL.
+- **The TTL** bounds the stale time when a flush is lost (*Freshness rule*) or left out on purpose (*Changes that wait for
+  the TTL*).
+- **Joining loads** saves work. It never makes an answer fresh (*Invariants*).
+
 ### Choosing the tags
 
 1. **Tag the values by which the query selects rows,** one tag for each value. Never tag only the rows that it found: a
@@ -159,7 +174,7 @@ id that no longer exists, so no read accepts it.
 - Every entry has a positive, runtime-configurable TTL counted from the start of the read. Cut it at the next moment the
   data changes by time alone, unless the registry row of that cache allows a delay there.
 - Everything that changes the answer is in the entry key: project, user or requester, roles, location, permissions,
-  filters and page.
+  filters and page. *Pages with a cursor* adds what a cursor needs.
 - The project and the actor come only from the verified gateway context, with the guest exception that
   `/alaa-trust-gateway-auth` states. The permission check runs before the cache lookup.
 - A service never reads, writes or flushes the keys of another service.
@@ -194,6 +209,28 @@ where it is recorded. The entry TTL compared with that budget decides how the fl
   deleted tag id, and only the TTL then bounds the stale answer. A generation that the source transaction writes and that
   every read verifies also satisfies this rule.
 
+### Changes that wait for the TTL
+
+A write that changes a cached answer flushes its tags, or the registry row of that answer lists the change as one that waits
+for the TTL, with the reason and the owner's decision. A change that the row does not list flushes.
+
+- A change may wait only when the entry TTL is inside the freshness budget of that cache. The typical case is a frequent
+  change, such as a counter, whose flush would empty a shared answer all the time.
+- Never let a change wait when it must hide or correct content, or when its writer must see it at once.
+
+### Pages with a cursor
+
+Never decode a cursor by hand. Take its validity and its expiry from the verify operation of the paginator that the service
+uses. Without such an operation, cache no page that a cursor requests. `/alaa-keyset-pagination` owns the cursor itself.
+
+1. **Key.** The entry key holds the incoming cursor together with the scope, sort, filters, limit and whatever can end the
+   cursor before its expiry, such as an order revision or the signing-key set. When a write is what ends the cursor, a tag
+   can replace that part of the key, as the project-wide tag does in the example above.
+2. **Miss.** Verify the cursor, then read the page. Store only a successful answer, never a cursor error. Cut the entry TTL at
+   the remaining life of the incoming cursor, measured when the entry is stored. With no life left, store nothing.
+3. **Hit.** Check the permission, then serve. Do not verify the cursor again, and do not renew the TTL. This is safe because
+   the key holds the exact cursor and its scope, and the entry ends no later than the cursor.
+
 ### Not cache
 
 OTP codes, TOTP proofs, sessions, locks, idempotency records, queues and rate limiters do not use tags.
@@ -204,8 +241,8 @@ Each repository that uses tags proves all of these, the first on a real Redis:
 
 1. **The race:** a load starts, the data commits, the tag is flushed, the load stores, and the next read returns the new
    data. A request that starts after the flush, while the old load still runs, also returns the new data.
-2. **Write paths:** every write path that changes a cached answer flushes the right tags. One test enumerates the paths
-   and fails when one is missing.
+2. **Write paths:** every write path that changes a cached answer flushes the right tags or is listed in the registry row as
+   a change that waits for the TTL. One test enumerates both lists and fails when a path is in neither.
 3. **Isolation:** a change for one user leaves the entry of another user valid, and two projects with equal ids share
    nothing.
 4. **Degradation:** with Redis down, with a lost tag and with a corrupt entry, the answer is correct and comes from
@@ -275,8 +312,8 @@ claims need proving.
 5. For projections: update strategy, dedupe strategy, and rebuild or refresh strategy.
 6. For PgBouncer: the pool mode, the session-state hazards checked, and the prepared-statement stance per
    `30-concurrency-projections-and-pooling.md`.
-7. For Redis: key formats, TTLs, the tags of each entry and the write paths that flush them, the proof listed in
-   *Cache tags*, the lock and limiter behaviour when Redis is down, and the signals emitted.
+7. For Redis: key formats, TTLs, the tags of each entry, the write paths that flush them, the changes that wait for
+   the TTL, the proof listed in *Cache tags*, the lock and limiter behaviour when Redis is down, and the signals emitted.
 8. Verification actually run: `EXPLAIN (ANALYZE, BUFFERS)` for the queries, and the service serving correctly with
    Redis stopped and then restarted. An untested fallback is a rumour, so this one is proven against a real Redis,
    not a fake.
