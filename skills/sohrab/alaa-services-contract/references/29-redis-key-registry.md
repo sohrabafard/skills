@@ -107,7 +107,7 @@ Status: `live` is in code and conforms; `planned` is an accepted design not yet 
 non-conforming, with the conforming target. Inventory read from working
 trees on 2026-10-10; `authz-sidecar` rows re-read at `ac89ce0` (CACHE-1 P5) and at `c7f5286` (kid segment); the `auth:sms:v1:` and
 `auth:totp:` rows re-read at `auth` `8fa95e7` on 2026-10-21 (Phases 5 to 8 are merged into `auth` `main`); the
-`entitlement-api` rows read at `dcaf945` on 2026-12-12.
+`entitlement-api` rows read at `dcaf945` on 2026-12-12, and their changes that wait for the TTL at `10f7fb5` on 2026-12-15.
 
 ### Cached answers
 
@@ -117,9 +117,14 @@ write path in that service:
 - **The tags already cover what your write changes:** raise the change event of the service, and add nothing else. The
   listener flushes every answer that depends on it. A key delete, a version bump, a shorter TTL or a second cache beside
   it is needless work.
+- **The row lists your change under *Changes that wait for the TTL*:** flush nothing for it.
 - **A tag is missing:** add its kind to the row and to the listener in the same change.
 - **The answer has no row:** decide first whether it is worth caching, then add the row with the code. *Allowed delay* is
   the freshness budget of that cache (`22-failure-load-and-deprecation-contract.md`, *Freshness of cached answers*).
+
+*Changes that wait for the TTL* names each write that changes the answer and flushes nothing, with the reason and the owner's
+decision, or `none`. `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`, section *Changes that wait
+for the TTL*, decides which change may wait.
 
 Write each key template in full, so that a search for a key finds its row. A cached answer without tags has its row in
 *Key templates*.
@@ -128,11 +133,11 @@ Write each key template in full, so that a search for a key finds its row. A cac
 `entitlement-api: docs/contracts/entitlement-api/cache-invalidation.md`; the decision record is
 `entitlement-api: docs/decisions/2026-12-12-cache-tags.md`.
 
-| Answer | Key template | Why it is cached | Allowed delay | TTL | Tags stored | Status |
-|---|---|---|---|---|---|---|
-| Effective access: the objects a user can reach | `entitlement-api:<env>:<project_id>:effective:<question_hmac>:v3` | The signed-in course list on the homepage reads it after each login | 60 s; none at a grant's `valid_from` or `valid_until` | `EFFECTIVE_ACCESS_CACHE_TTL`, 60 s, cut at the next validity boundary and at the cursor expiry | One `principal-<type>` for each principal of the request; also `project-grants` on a page with a cursor | live |
-| Explain by user: why a user has access | `entitlement-api:<env>:<project_id>:explain-user:<question_hmac>:v3` | An administrator's diagnostic query that is heavy on PostgreSQL | 60 s, also at `valid_from` and `valid_until` (owner, 2026-12-12) | `EXPLAIN_CACHE_TTL`, 60 s; empty answer `EXPLAIN_NEGATIVE_CACHE_TTL`, 15 s | One `principal-<type>` for each principal of the subject | live |
-| Explain by object: who has access to an object | `entitlement-api:<env>:<project_id>:explain-object:<question_hmac>:v3` | As above | As above | As above | `object-project`, and one `object-<type>` for the object and each of its ancestors | live |
+| Answer | Key template | Why it is cached | Allowed delay | TTL | Tags stored | Changes that wait for the TTL | Status |
+|---|---|---|---|---|---|---|---|
+| Effective access: the objects a user can reach | `entitlement-api:<env>:<project_id>:effective:<question_hmac>:v3` | The signed-in course list on the homepage reads it after each login | 60 s; none at a grant's `valid_from` or `valid_until` | `EFFECTIVE_ACCESS_CACHE_TTL`, 60 s, cut at the next validity boundary and at the cursor expiry | One `principal-<type>` for each principal of the request; also `project-grants` on a page with a cursor | (1) Grants written by the bootstrap seed: its process has no Redis (owner, 2026-12-08, `entitlement-api: docs/decisions/2026-12-08-admission-cache-and-pooler-bound.md`). (2) `snapshot.project_version` on an answer without a cursor, when a grant of another principal raises it: a flush would drop the answers of every user in the project (owner's decision: `NEEDS_CONFIRMATION`) | live |
+| Explain by user: why a user has access | `entitlement-api:<env>:<project_id>:explain-user:<question_hmac>:v3` | An administrator's diagnostic query that is heavy on PostgreSQL | 60 s, also at `valid_from` and `valid_until` (owner, 2026-12-12) | `EXPLAIN_CACHE_TTL`, 60 s; empty answer `EXPLAIN_NEGATIVE_CACHE_TTL`, 15 s | One `principal-<type>` for each principal of the subject | Grants written by the bootstrap seed: its process has no Redis (owner's decision for this answer: `NEEDS_CONFIRMATION`) | live |
+| Explain by object: who has access to an object | `entitlement-api:<env>:<project_id>:explain-object:<question_hmac>:v3` | As above | As above | As above | `object-project`, and one `object-<type>` for the object and each of its ancestors | As above | live |
 
 Tag key template: `entitlement-api:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1`, TTL 3600 s.
 
