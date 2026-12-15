@@ -293,7 +293,7 @@ v1.33.2, `alaa/cache-tags-laravel` v0.2.0 and the working trees of that day. Dep
 
 | # | Rule | Owning file | Conforms | Does not conform |
 |---|---|---|---|---|
-| 23 | The waits inside one request and their six rules | `22-failure-load-and-deprecation-contract.md` | rule 3 in the kit and rule 5 in deploy are checked | kit: request budget 30 s, write timeout 35 s, `REDIS_CALL_TIMEOUT` maximum 10 s, and a flush repeats its three attempts for each 1000 keys, bounded only by the caller's context; `alaa/cache-tags-laravel`: cache wait maximum 1 s, two flush attempts, pause fixed at 5 s; `gateway`: request deadline and `timeoutServerSeconds` 60 s, hard stop 45 s; `auth`, `content`, `comment`, `news`, `entitlement-api`: handler budget 30 s; rules 1 and 2 are checked nowhere |
+| 23 | The waits inside one request and their seven rules | `22-failure-load-and-deprecation-contract.md` | rule 3 in the kit and rule 5 in deploy are checked | kit: request budget 30 s, write timeout 35 s, `REDIS_CALL_TIMEOUT` maximum 10 s, and a flush repeats its three attempts for each 1000 keys, bounded only by the caller's context; `alaa/cache-tags-laravel`: cache wait maximum 1 s, two flush attempts, pause fixed at 5 s; `gateway`: request deadline and `timeoutServerSeconds` 60 s, hard stop 45 s; `auth`, `content`, `comment`, `news`, `entitlement-api`: handler budget 30 s; rules 1 and 2 are checked nowhere |
 
 Corrections to note, because the evidence did not support the first reading:
 - #3: `entitlement-api` is keyset (`cursor` and `limit` reach the query services), but its survey shows

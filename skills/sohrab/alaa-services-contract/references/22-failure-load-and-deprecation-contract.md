@@ -105,11 +105,11 @@ An explicit shorter bound of one dependency stays, such as the decision cache of
 
 A route with a budget of its own keeps it, and the defaults above do not apply to it. Today that is only `wa/wa-api`, whose
 report reads have their own budget (*The gateway originates it* above). It is the longest route budget of the gateway, so
-rule 6 and `PUBLIC_ROUTE_TIMEOUT` in deploy follow it: a WA report is never cut (owner, 2026-12-15). A new route with its own
+rules 6 and 7 follow it: a WA report is never cut (owner, 2026-12-15). A new route with its own
 budget follows the same rules.
 
 The service refuses to start when its own values break rule 1, 2 or 3, and a test proves each refusal. The release render of
-the gateway and of deploy checks rules 4, 5 and 6, also with a test.
+the gateway and of deploy checks rules 4 to 7, also with a test.
 
 1. Redis command + (1 + flush attempts) x cache wait + PostgreSQL acquire budget (*Pool wait*) + `10000 ms` for the query and
    the response is at most the total HTTP budget. With the defaults, 20 + 20 + 20 + 10 = 70 s. The attempts bound the whole
@@ -117,10 +117,15 @@ the gateway and of deploy checks rules 4, 5 and 6, also with a test.
 2. The cache pause is at least three times the cache wait. Otherwise a silent Redis keeps each worker waiting for most of the
    outage.
 3. The HTTP write timeout of the server is above the total HTTP budget, so that a late request can still send its error.
-4. The gateway budget of a route is at least the authorization-path budget plus the backend budget.
+4. The total gateway budget (`GATEWAY_REQUEST_DEADLINE_MS`) is at least the authorization-path budget plus the backend budget.
+   A route budget of its own bounds only the backend leg, because the gateway checks authorization before that leg and forwards
+   the route value unchanged. It is at least the largest handler budget of the backend plus the backend's write margin plus
+   the gateway's margin.
 5. The backend budget is at most the termination grace period minus the `preStop` sleep.
-6. The gateway hard stop is at least its longest route budget, so that a drain cuts no request that is still inside its budget
-   (owner, 2026-12-15).
+6. The gateway hard stop is at least its longest route budget plus the bound of the authorization check (connect and server
+   timeout of the authorization hop), so that a drain cuts no request that is still inside its budget (owner, 2026-12-15).
+7. `PUBLIC_ROUTE_TIMEOUT` in deploy is at least the same sum as rule 6, because the router in front of the gateway waits for
+   the authorization check and the backend leg together.
 
 Rule 1 covers one ordinary Redis command, one cache read and one flush. A request that runs more of them against a silent Redis
 can end at its deadline.
