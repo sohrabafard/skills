@@ -125,7 +125,10 @@ the gateway and of deploy checks rules 4 to 7, also with a test.
 
 1. Redis command + (1 + flush attempts) x cache wait + PostgreSQL acquire budget (*Pool wait*) + `10000 ms` for the query and
    the response is at most the total HTTP budget. With the defaults, 20 + 20 + 20 + 10 = 70 s. The attempts bound the whole
-   flush, whatever the number of commands that its keys need.
+   flush, whatever the number of commands that its keys need. Rule 1 counts every wait that can happen inside one request.
+   A wait that it does not count, such as a broker publish, is a defect: remove the wait from the request, or add it to
+   rule 1 with an owner decision. `/alaa-async-messaging` `references/20-publishing-and-the-outbox.md` forbids a broker
+   publish inside a request for best-effort work.
 2. The cache pause is at least three times the cache wait. Otherwise a silent Redis keeps each worker waiting for most of the
    outage.
 3. The HTTP write timeout of the server is above the total HTTP budget, so that a late request can still send its error.

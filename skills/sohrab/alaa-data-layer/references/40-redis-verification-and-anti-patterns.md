@@ -207,6 +207,14 @@ where it is recorded. The entry TTL compared with that budget decides how the fl
   write. A lost flush leaves the answer stale for at most the TTL. The service enforces this limit: its configuration
   validation refuses to start with an entry TTL above the budget. A documented limit alone is not enough, because one
   changed setting would silently make the delivery too weak.
+  - A failed flush is logged and nothing else. No queued job, handler or later retry repairs it, and the answer stays
+    stale until its TTL ends. Reason: a repair job is published inside the request, and that wait cannot be bounded
+    below the request budget (`/alaa-async-messaging` `references/20-publishing-and-the-outbox.md`). The registry row
+    records this acceptance (`/alaa-services-contract` `references/29-redis-key-registry.md`, *Cached answers*).
+  - While Redis is unreachable, reads fall through to the source and serve nothing stale. A stale answer comes from a
+    brief or partial failure: the flush fails while the old entry survives, including an outage that ends before the
+    TTL. The TTL bounds that case, so it is the case this branch accepts.
+  - Evidence: `comment-service` Beads `alaa-4erg4`, owner decision 2026-12-15.
 - **TTL above the budget:** record the invalidation in the source transaction and deliver it with retry until it succeeds.
   Prove the budget even with relay lag, Redis recovery and concurrent fills: a Redis failover or restore can bring back a
   deleted tag id, and only the TTL then bounds the stale answer. A generation that the source transaction writes and that

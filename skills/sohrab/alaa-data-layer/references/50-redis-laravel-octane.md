@@ -155,18 +155,19 @@ Invalidate precisely and on events; never flush globally. The policy is in
   `40-redis-verification-and-anti-patterns.md`, although the call itself runs while the transaction is open.
 - **Add no `catch` around the call.** A Redis failure never throws: the package retries, logs it and leaves the write
   committed. An invalid tag or project throws before the commit on purpose, so that the write fails.
-- **To repeat a failed flush, bind one `FlushFailureHandler` that queues a job** (package v0.2.0 or later). It receives the
-  tag keys after all three attempts of the package failed (`CacheTags::FLUSH_ATTEMPTS`). Dispatch the job with `beforeCommit()`, because the handler can run
-  while Laravel ends a commit, and a job that waits for a commit can then be lost. The job passes the keys unchanged to
-  `CacheTags::flushKeys`, releases itself on `false`, and ends after the longest `maxTtl` of the service, because no old
-  answer lives longer. Without a handler, only the TTL bounds the old answer.
+- **Bind no `Alaa\CacheTags\FlushFailureHandler` in a service.** Reason: during the read pause below, the package passes
+  a flush to a bound handler and skips the Redis delete, because it treats the flush as handed over. A handler that only
+  counts a metric therefore drops flushes silently, and a handler that queues a repeat job publishes to the broker inside
+  the request, which `/alaa-async-messaging` `references/20-publishing-and-the-outbox.md` forbids. Without a handler, the
+  package tries Redis `CacheTags::FLUSH_ATTEMPTS` times and then logs `dependency.unavailable` for `cache_tags_flush`. A
+  failed flush then follows the *Freshness rule* of `40-redis-verification-and-anti-patterns.md`. Evidence:
+  `comment-service` Beads `alaa-4erg4`, owner decision 2026-12-15.
 - **After a Redis failure, the worker pauses** for `CACHE_TAGS_PAUSE_SECONDS`: set it to the cache pause of the contract
-  file. The package refuses a pause below three times the `timeout` or `read_timeout` of its connection. Its reads skip Redis, and a flush after a commit goes straight to the handler. Without a handler, that flush still
-  tries Redis. The package logs nothing for a flush that the handler takes during the pause, so count the calls in the
-  handler.
-- The package still has no durable delivery: a worker that ends between the commit and the handler loses the flush. The
-  flush is therefore enough only for an entry TTL inside the freshness budget, with or without a handler. For a longer TTL,
-  apply the *Freshness rule* of `40-redis-verification-and-anti-patterns.md`.
+  file. The package refuses a pause below three times the `timeout` or `read_timeout` of its connection. Its reads skip
+  Redis. A flush after a commit still tries Redis.
+- The package has no durable delivery: a worker that ends between the commit and the flush loses the flush. The flush is
+  therefore enough only for an entry TTL inside the freshness budget. For a longer TTL, apply the *Freshness rule* of
+  `40-redis-verification-and-anti-patterns.md`.
 - Do not: `Cache::flush()`, `FLUSHDB`, or `FLUSHALL` in production code or a deploy script. On a shared instance
   that wipes sessions, locks, and other services' data, and the cold-cache stampede that follows can take the
   database down.
