@@ -125,8 +125,8 @@ The four keys exist from v1.10.0. Before v1.23.0 the call default was `250ms`, s
 fallback slower unless the service bounds its calls. The connection keys are `REDIS_URL`, or `REDIS_HOST`, `REDIS_PORT`,
 `REDIS_USER`, `REDIS_PASS` and `REDIS_DB`.
 
-The contract value of `REDIS_CALL_TIMEOUT` is 20 s. v1.33.2 refuses more than 10 s at boot, so keep 10 s until the kit release
-that accepts 20 s.
+v1.33.2 refuses a `REDIS_CALL_TIMEOUT` above 10 s at boot. The value to set is the `REDIS_CALL_TIMEOUT` row of
+`60-configuration-and-kit-gaps.md`.
 
 The kit applies `REDIS_CALL_TIMEOUT` on top of the context of each call, and the shorter of the two governs. A cache read takes
 the shorter cache wait of the contract. Set it by the API that you call:
@@ -135,7 +135,9 @@ the shorter cache wait of the contract. Set it by the API that you call:
   Postgres read on the request context, never on that child.
 - **`TaggedRead`:** pass the request context unchanged, because the load runs on it. `ReadBudget` bounds Redis.
 - **`CachedRead`:** pass the request context unchanged, because the load runs on it. It has no Redis budget of its own (Beads
-  `alaa-o3vb2`, read 2026-12-15), so a service that uses it sets `REDIS_CALL_TIMEOUT` to the cache wait.
+  `alaa-o3vb2`, read 2026-12-15), so a service that uses it sets `REDIS_CALL_TIMEOUT` to the cache wait. The one kit client
+  then bounds every other Redis command of the service by the cache wait too; record that in the service, and restore the
+  value of `60-configuration-and-kit-gaps.md` when the kit gives `CachedRead` its own budget.
 
 ## Degraded mode — Redis down must not take the service down
 

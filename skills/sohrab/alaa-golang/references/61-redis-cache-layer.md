@@ -4,7 +4,7 @@ Read this before writing any Redis call. Every rule here is absolute.
 
 Before relying on the kit's client, timeout, retry, pool, TTL, miss or readiness behavior, read `/alaa-data-layer`
 `references/51-redis-golang.md`; it owns the dated facts and their source re-verification. This file owns
-cache mechanics, not another kit snapshot.
+cache mechanics other than cache tags, not another kit snapshot.
 
 ## What Redis is here
 
@@ -92,22 +92,19 @@ stored with tags and flushed. Read it before you cache an answer that a write ca
 service uses the tags of `rediskit`, implements them in its own adapter, or upgrades the kit first. The rules below apply
 from the moment a service uses tags.
 
-**Rule:** after the commit, the use case raises one in-process event that names what changed. One cache listener turns
-the event into tags and flushes them. **Forbidden:** a flush or a key delete in a handler, a use case or a repository.
-
-**Rule:** listing the write paths that change a cached answer, lists and query results included, is part of designing the
-write, not a follow-up. Each entry stores the tags it depends on, so the write never enumerates entry keys.
+The event, the one cache listener and the rule for consumers of another service's event are `/alaa-data-layer`
+`references/40-redis-verification-and-anti-patterns.md` *Invalidation flow*. In Go the use case raises the event after the
+commit. **Forbidden:** a flush or a key delete in a handler, a use case or a repository.
 
 **Forbidden:** a broker event as the only invalidation of data that this service itself writes. Delivery adds a window in
-which the cache is wrong. For an answer built from the data of another service, the event of that service is the trigger,
-and the consumer flushes only its own tags. The delivery and replay semantics belong to `/alaa-async-messaging`.
+which the cache is wrong. The delivery and replay semantics belong to `/alaa-async-messaging`.
 
 ## Stampede
 
 **Rule:** when a miss triggers work that is expensive enough to matter under concurrency, suppress duplicate work in
-process with `golang.org/x/sync/singleflight`. For an answer with tags, the key is the cache key together with the tag
-ids, as *Cache tags* states; for any other answer, it is the cache key. `rediskit.TaggedRead` already does this, so add
-nothing around it.
+process with `golang.org/x/sync/singleflight`, keyed by the cache key. For an answer with tags, the join key is in
+`/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md` *Invariants*; `rediskit.TaggedRead` already
+uses it, so add nothing around it.
 
 **Rule:** use a Redis lock only when duplicate work across instances is the proven problem, and give it a TTL shorter
 than the work it guards. **Forbidden:** a lock whose failure to acquire changes the answer the request returns —
@@ -132,7 +129,8 @@ section Cache signals for outcomes, latency and label constraints. Names belong 
 
 **Rule:** a change to cache behaviour is not done until these six cases have tests: hit, miss, expiry, invalidation
 after a write, Redis unreachable (the request still succeeds), and a serialization failure (the request still
-succeeds).
+succeeds). A cache with tags also proves every item of `/alaa-data-layer`
+`references/40-redis-verification-and-anti-patterns.md` *Required proof*.
 
 **Rule:** use a fake for the cache interface in unit tests. Use a real Redis — via the repo's existing container
 test setup — only for behaviour that depends on Redis semantics itself: TTL expiry, eviction, lock behaviour, and the
