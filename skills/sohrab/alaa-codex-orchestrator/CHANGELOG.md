@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.3.1 - 2026-12-15
+
+- Laravel lane binding: the conditional load for a RabbitMQ queue job names two driver skills, `/alaa-laravel-job-rabbitmq` and `/alaa-laravel-rabbitmq-ext-amqp`, and the lane loads the one that owns the RabbitMQ driver package the repository requires. Reason: the pack gained `alaa-laravel-rabbitmq-ext-amqp` for `iamfarhad/laravel-rabbitmq` on 2026-12-15, and the two drivers share no config key semantics. Changed files: `assets/profile-wrappers.json`, the rendered `alaa-implementer-laravel` definition and `assets/manifest.json`. An installed copy of that definition keeps the old binding until it is installed again. The Claude Code pack carries the same sentence in its 8.3.1.
+
 ## 8.3.0 - 2026-11-18
 
 - GPT-6.2 generation, owner direction of 2026-11-18. The active Codex models are `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6-luna`. `gpt-6-astra` and `gpt-6.1-sol` join `gpt-6-sol` as history: `alaa-prompting-guide assets/codex-model-policy.json` 3.0.0 disables their selection, and `references/routing-matrix.md` step 2 never falls back to a historical model. One `codex exec` call at `low` returned for each new ID on this host before the change. Evidence and sources: `artifacts/gpt-6-2-upgrade-20261118/report.md`.

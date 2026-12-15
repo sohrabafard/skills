@@ -28,7 +28,8 @@ version could change. It states where truth lives and in what order, and what ob
    - Publisher confirms: https://www.rabbitmq.com/docs/confirms
 5. **Official framework documentation** for the Laravel queue plane, at the version the service runs:
    https://laravel.com/docs — queues, events, and Horizon. For the RabbitMQ transport package's own
-   behaviour, switch to `/alaa-laravel-job-rabbitmq`, which owns it.
+   behaviour, switch to the skill that owns the installed package: `/alaa-laravel-job-rabbitmq` or
+   `/alaa-laravel-rabbitmq-ext-amqp`.
 6. **Community posts and answers**, for locating an official term or recognising a symptom only. They are
    never authority for broker safety, acknowledgement semantics, retry behaviour, or current version
    behaviour.

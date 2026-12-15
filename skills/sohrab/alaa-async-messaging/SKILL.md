@@ -1,6 +1,6 @@
 ---
 name: alaa-async-messaging
-description: "RabbitMQ message-plane architecture for the Ala fleet: the seam between a database commit and a published message, the transactional outbox and its operational surface, publisher confirms, the acknowledgement point, prefetch and consumer concurrency, dead-letter topology, and the DLQ replay procedure. Use it when adding or reviewing a publisher, a consumer, an outbox relay, a queue or exchange declaration, a dead-letter route, a redelivery or replay decision, or a live message-plane incident, and when deciding whether a fact must survive the broker being unreachable. Do not use it for Laravel driver mechanics such as config/queue.php keys or worker commands, which are /alaa-laravel-job-rabbitmq; for retry, backoff, deadline or idempotency doctrine, which is /alaa-reliability-sla; for queue, exchange, metric and event names or any platform value, which are /alaa-services-contract; or for a service that has no broker lane."
+description: "RabbitMQ message-plane architecture for the Ala fleet: the seam between a database commit and a published message, the transactional outbox and its operational surface, publisher confirms, the acknowledgement point, prefetch and consumer concurrency, dead-letter topology, and the DLQ replay procedure. Use it when adding or reviewing a publisher, a consumer, an outbox relay, a queue or exchange declaration, a dead-letter route, a redelivery or replay decision, or a live message-plane incident, and when deciding whether a fact must survive the broker being unreachable. Do not use it for Laravel driver mechanics such as config/queue.php keys or worker commands: /alaa-laravel-job-rabbitmq or /alaa-laravel-rabbitmq-ext-amqp; for retry, backoff, deadline or idempotency doctrine, which is /alaa-reliability-sla; for queue, exchange, metric and event names or any platform value, which are /alaa-services-contract; or for a service that has no broker lane."
 ---
 
 # Alaa Async Messaging
@@ -65,7 +65,8 @@ dispatched to RabbitMQ from a separate command.
 - Every broker, metric, event and error-code **name**, and every platform **value**:
   `/alaa-services-contract`.
 - Laravel driver mechanics — `config/queue.php`, worker commands, `queue:work` versus `rabbitmq:consume`:
-  `/alaa-laravel-job-rabbitmq`; on conflict, mechanics there, architecture here.
+  the skill of the installed driver package, `/alaa-laravel-job-rabbitmq` or
+  `/alaa-laravel-rabbitmq-ext-amqp`; on conflict, mechanics there, architecture here.
 - Event emission layer and timing: `/alaa-laravel-architecture`. Outbox claim
   query: `/alaa-data-layer`. Telemetry levels: `/alaa-observability-soc`. Fail-closed controls: `/alaa-security-review`.
   Quality bar: `/alaa-project-constitution`. Model and effort:

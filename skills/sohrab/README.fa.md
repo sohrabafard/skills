@@ -47,7 +47,7 @@
 
 ### ۴. خط پایه کدنویسی PHP و Laravel
 
-برای کار PHP و Laravel، خط پایه پیش‌فرض `alaa-php-clean-code` است. آن را همراه کوچک‌ترین skill های مرتبط به کار ببرید: `alaa-laravel-architecture`، `alaa-data-layer`، `alaa-async-messaging`، `alaa-laravel-job-rabbitmq`، `alaa-octane-performance`، `alaa-security-review`، `alaa-observability-soc`، `alaa-cicd-laravel-postgres`، `alaa-repo-docs`، `alaa-mongodb-patterns`، `alaa-trust-gateway-auth`، `alaa-workflow`.
+برای کار PHP و Laravel، خط پایه پیش‌فرض `alaa-php-clean-code` است. آن را همراه کوچک‌ترین skill های مرتبط به کار ببرید: `alaa-laravel-architecture`، `alaa-data-layer`، `alaa-async-messaging`، `alaa-laravel-job-rabbitmq`، `alaa-laravel-rabbitmq-ext-amqp`، `alaa-octane-performance`، `alaa-security-review`، `alaa-observability-soc`، `alaa-cicd-laravel-postgres`، `alaa-repo-docs`، `alaa-mongodb-patterns`، `alaa-trust-gateway-auth`، `alaa-workflow`.
 
 ## پیش از فرض اینکه سرویسی از قبل منطبق است
 
@@ -112,6 +112,7 @@
 | `alaa-laravel-architecture` | نقشه لایه‌ای Laravel برای سرویس‌های علاء (Controller تا Service تا Repository تا DB): کجا cache seam و error envelope و رویداد دامنه تولید می‌شود، و یک gate برای نقض لایه و نشت public-id |
 | `alaa-octane-performance` | ایمنی runtime و کارایی مسیر داغ زیر Octane با worker های طولانی‌عمر: چه چیزی هرگز نباید بین دو request باقی بماند، مکانیزم reset، چرخه عمر worker، و تست رگرسیون نشتی |
 | `alaa-laravel-job-rabbitmq` | job های صف‌شده Laravel روی RabbitMQ از طریق `vladimir-yuldashev/laravel-queue-rabbitmq`: تصمیم `queue:work` در برابر `rabbitmq:consume`، سیاست ack و nack، سقف تحویل و خطر crash-loop، و هشت کلاس خطای نام‌گذاری‌شده |
+| `alaa-laravel-rabbitmq-ext-amqp` | سازوکار `iamfarhad/laravel-rabbitmq`، driver بومی `ext-amqp` برای صف RabbitMQ در Laravel: نصب `ext-amqp` در image، کلیدهای connection و متغیرهای `RABBITMQ_*`، حالت poll در برابر consume برای worker، bind شدن exchange، publisher confirms، مالکیت شکست، خطای settlement، connection pool، و اینکه هر release تا 1.5.0 چه چیزی را رفع کرد |
 | `alaa-laravel-public-api-contract-pack` | ساخت و ممیزی بسته قرارداد API عمومی یک سرویس Laravel از روی حقیقت اجرایی مخزن: فهرست route، نسخه‌بندی، معنای retry هر route، مستندات OpenAPI و Postman و SDK، و gate ای که تا تاریخ deprecation حل‌نشده باشد بسته نمی‌شود |
 | `alaa-upgrade-all-packages` | ارتقای همه وابستگی‌های مستقیم (Composer، npm، pnpm، Yarn، Go modules) و runtime platform و container fileهای یک repository به آخرین نسخه‌های stable و سازگار با هم: فهرست فاصله نسخه‌ها، راهنمای رسمی upgrade برای هر major، یک plan، یک اجرای نهایی gate ها و رفع دسته‌ای خطاها |
 | `alaa-cicd-laravel-postgres` | دروازه‌های انتشار برای سرویس‌های Laravel روی Postgres: کدام چک gate است و کدام advisory، gate برگشت‌پذیری up-down-up مایگریشن، ایزولاسیون پایگاه‌داده تست per-worker، و تطابق نسخه production با Postgres |

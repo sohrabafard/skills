@@ -28,7 +28,7 @@ Before you continue a child, compare its prior Ponytail assignment with the curr
 - Laravel/PHP: `alaa-laravel-architecture` and `alaa-php-clean-code`.
 - Go: `alaa-golang` or the repository's more specific Go skill.
 - Public and cross-service contracts: `alaa-services-contract`; use `alaa-trust-gateway-auth` for trust boundaries.
-- Queues and jobs: `alaa-async-messaging` or `alaa-laravel-job-rabbitmq`.
+- Queues and jobs: `alaa-async-messaging`, or the Laravel RabbitMQ driver skill of the installed package: `alaa-laravel-job-rabbitmq` or `alaa-laravel-rabbitmq-ext-amqp`.
 - Data: `alaa-data-layer`.
 - Subsystem design before a phase implements it: `alaa-system-design`. Route a phase there first when it changes an interface, a data owner, a consistency property, a component dependency or a deployable unit; that skill states the exact conditions. It produces the design record that the later phases implement.
 - Test design, execution, resources and result classification: `/alaa-testing-strategy`. Load it before you design implementation or verification. Record only the proof level and tier reached at the evidence owner.

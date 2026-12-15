@@ -1,6 +1,6 @@
 {
   "pack": "alaa-cc-orchestrator",
-  "version": "8.3.0",
+  "version": "8.3.1",
   "managed_agents": [
     {
       "name": "alaa-accessibility-reviewer",
@@ -70,7 +70,7 @@
     {
       "name": "alaa-implementer-laravel",
       "file": "agents/alaa-implementer-laravel.md",
-      "sha256": "a5c7492d8ffba8aa002adc90b21aebdb5041b67a413e8ae7a73a72abb821bd73"
+      "sha256": "ac078dbd204304cf31f6a15ec9565e1d969ce8ae3007dcb8b904b0a11349de87"
     },
     {
       "name": "alaa-implementer",

@@ -107,7 +107,7 @@ The work is complete only when all of these hold:
 The description names the deployment-side boundaries. Within local runtime, hand off these topics:
 
 - image and container hardening: `alaa-docker-production`
-- Laravel queue-worker and RabbitMQ application behavior: `alaa-laravel-job-rabbitmq`
+- Laravel queue-worker and RabbitMQ application behavior: `alaa-laravel-job-rabbitmq` or `alaa-laravel-rabbitmq-ext-amqp`, by the installed driver package
 - Postgres, PgBouncer and Redis data-layer design: `alaa-data-layer`
 - model or effort selection: `alaa-prompting-guide`
 - generic GitLab syntax, Runner mechanics and pipeline debugging: `alaa-gitlab-ci-cd`

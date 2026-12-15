@@ -1,6 +1,6 @@
 ---
 name: alaa-laravel-job-rabbitmq
-description: "Laravel queued jobs on RabbitMQ through vladimir-yuldashev/laravel-queue-rabbitmq: the queue:work versus rabbitmq:consume decision, config/queue.php driver keys, ack and nack policy, delivery limits and the crash-loop hazard, prefetch sizing, publisher confirms, worker recycling and graceful stop, and eight named failure classes. Use it when writing or reviewing a ShouldQueue job that runs on RabbitMQ, a rabbitmq connection block, a worker command or worker Deployment, or a live queue incident on this driver. Do not use it to choose between Kafka and RabbitMQ, to design event topologies or fan-out, or for Redis queues and Horizon: that is /alaa-async-messaging. Queue and vhost names are /alaa-services-contract; retry, backoff, DLQ and idempotency doctrine is /alaa-reliability-sla; broker cluster administration is /caas-arvan-kuber; chart and rollout mechanics are /alaa-k8s-helm."
+description: "Laravel queued jobs on RabbitMQ through vladimir-yuldashev/laravel-queue-rabbitmq: the queue:work versus rabbitmq:consume decision, config/queue.php driver keys, ack and nack policy, delivery limits and the crash-loop hazard, prefetch sizing, publisher confirms, worker recycling, graceful stop, and eight named failure classes. Use it when writing or reviewing a ShouldQueue job that runs on RabbitMQ, a rabbitmq connection block, a worker command or worker Deployment, or a live queue incident on this driver. Not for iamfarhad/laravel-rabbitmq: /alaa-laravel-rabbitmq-ext-amqp. Do not use it to choose between Kafka and RabbitMQ, to design event topologies or fan-out, or for Redis queues and Horizon: that is /alaa-async-messaging. Queue and vhost names are /alaa-services-contract; retry, backoff, DLQ and idempotency doctrine is /alaa-reliability-sla; broker cluster administration is /caas-arvan-kuber; chart and rollout mechanics are /alaa-k8s-helm."
 ---
 
 # Purpose
@@ -175,7 +175,8 @@ infrastructure.
 
 - The decision is which broker to run at all (Kafka against RabbitMQ), or what the event topology and
   fan-out should be. Both are settled before any job exists.
-- The queue runs on Redis with Horizon, or on any driver other than this RabbitMQ package.
+- The queue runs on Redis with Horizon, or on any driver other than this RabbitMQ package. For
+  `iamfarhad/laravel-rabbitmq`, use `/alaa-laravel-rabbitmq-ext-amqp`.
 - The work is broker cluster administration (nodes, quorum members, disk alarms, upgrades) rather than
   how a Laravel job behaves on a broker that is already running.
 - The task is naming a queue, vhost or exchange, or setting a retry, backoff, DLQ or idempotency policy.

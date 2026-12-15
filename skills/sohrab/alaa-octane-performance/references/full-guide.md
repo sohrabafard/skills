@@ -164,8 +164,9 @@ structure choice and the whole N+1 family: `/alaa-algorithms-data-structures`. S
 ## Async offload
 
 Offload slow or IO-heavy work rather than blocking a request worker, because the worker is the
-concurrency unit. Idempotency, retries, DLQ and outbox mechanics: `/alaa-async-messaging`, and `/alaa-laravel-job-rabbitmq` for
-RabbitMQ consumers. Octane-specific rule: a job serialized from inside a request must not carry a
+concurrency unit. Idempotency, retries, DLQ and outbox mechanics: `/alaa-async-messaging`, and the skill of the installed RabbitMQ driver package,
+`/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp`, for RabbitMQ consumers and for the AMQP
+connection pool that a publishing worker keeps across requests. Octane-specific rule: a job serialized from inside a request must not carry a
 request-scoped object — pass scalar identifiers and re-resolve in `handle()`, for the same reason
 `concurrently()` closures must.
 

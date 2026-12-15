@@ -66,7 +66,7 @@ Routing is mandatory, not advice. If a row fires, do not continue the affected p
 | An object-level relationship authorization decision | `/openfga` |
 | A migration, query, index, transaction, lock, Redis key, or tenant scoping in persistence | `/alaa-data-layer` |
 | Octane, Swoole, RoadRunner, a hot path, a singleton, request-scoped state, or worker lifecycle | `/alaa-octane-performance` |
-| A job, event, consumer, retry, DLQ, idempotency key, or outbox consumer | `/alaa-async-messaging`; add `/alaa-laravel-job-rabbitmq` when RabbitMQ or AMQP topology is involved |
+| A job, event, consumer, retry, DLQ, idempotency key, or outbox consumer | `/alaa-async-messaging`; when RabbitMQ or AMQP topology is involved, add the skill of the installed driver package: `/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp` |
 | Auth, authorization, validation of untrusted input, file handling, URL fetching, secrets, tenancy, or privilege | `/alaa-security-review` |
 | A log, trace, metric, alert, correlation ID, or Sentry behaviour | `/alaa-observability-soc` for the requirement, `/alaa-services-contract` for the name |
 | A test, or any claim that a check passed | `/alaa-testing-strategy` |
@@ -83,7 +83,7 @@ Routing is mandatory, not advice. If a row fires, do not continue the affected p
 ### Combined scenarios that recur
 
 - **Gateway-backed HTTP endpoint with database work**: `/alaa-workflow`, `/alaa-laravel-architecture`, `/alaa-trust-gateway-auth`, `/alaa-data-layer`, `/alaa-security-review`, `/alaa-testing-strategy`, and `/alaa-repo-docs` when the contract or its examples changed.
-- **RabbitMQ consumer or outbox listener**: `/alaa-workflow`, `/alaa-laravel-architecture`, `/alaa-async-messaging`, `/alaa-laravel-job-rabbitmq`, `/alaa-observability-soc`, `/alaa-testing-strategy`, plus `/alaa-security-review` when auth or tenant boundaries are involved.
+- **RabbitMQ consumer or outbox listener**: `/alaa-workflow`, `/alaa-laravel-architecture`, `/alaa-async-messaging`, `/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp` by the installed driver package, `/alaa-observability-soc`, `/alaa-testing-strategy`, plus `/alaa-security-review` when auth or tenant boundaries are involved.
 - **Whole-project cleanup**: `/alaa-workflow` and `/alaa-laravel-architecture` first, this skill throughout, then any skill whose row fires during the audit.
 
 Where multiple rows fire, read them in the order that protects contracts first. Name every skill that governed the work in the final report — that naming is the audit trail proving routing happened.
@@ -109,7 +109,7 @@ This table answers *who decides*. `SKILL.md`, "Ownership boundary", owns the rul
 | Security review triggers, threat classes, fail-closed vs fail-open | `/alaa-security-review` |
 | Complexity budgets, structure choice, the whole N+1 family | `/alaa-algorithms-data-structures` |
 | What makes a test a test, test layer placement, doubles, the six proof levels, flake classification | `/alaa-testing-strategy` |
-| Queue, broker, retry transport, DLQ, ordering, message-plane design | `/alaa-async-messaging`, `/alaa-laravel-job-rabbitmq` |
+| Queue, broker, retry transport, DLQ, ordering, message-plane design | `/alaa-async-messaging`, `/alaa-laravel-job-rabbitmq`, `/alaa-laravel-rabbitmq-ext-amqp` |
 | Whether a signal is required, and the gate it feeds | `/alaa-observability-soc` |
 | CI, quality gates, Pint and PHPStan configuration, pipeline behaviour | `/alaa-cicd-laravel-postgres` |
 | Docs-alignment workflow, Postman sync, docs consistency checks | `/alaa-repo-docs` |
