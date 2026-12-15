@@ -95,7 +95,7 @@ sh "$SKILL_DIR/scripts/check-consumer-bounds.sh" --root . --evidence /path/to/br
 - Exit **1**: findings; resolve each before declaring conformance.
 - Exit **2**: incomplete inputs or evidence. Record the raw exit and check manually: each consumer's
   prefetch or bounded poll, each work queue's effective dead-letter route, and each name against the registry.
-  Report each check. Naming exceptions apply only to C3.
+  Report each check. Naming exceptions apply only to C3. Exit 2 is never a pass.
 
 When preparing the evidence or interpreting an unresolved check, read `references/60-telemetry-and-proof.md`.
 Repeat `--evidence` once for each vhost in scope.
