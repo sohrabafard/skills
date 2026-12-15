@@ -1,7 +1,7 @@
 """Static explicit-control validation; no role allocation or runtime discovery."""
 
 # Superseded Codex models: effort history only, never ordinary task selection.
-HISTORICAL_MODELS = frozenset({"gpt-6-sol", "gpt-6.1-sol", "gpt-6-astra"})
+HISTORICAL_MODELS = frozenset({"gpt-6-sol", "gpt-6.1-sol", "gpt-6-astra", "gpt-6.2-astra"})
 
 
 def validate_task_selection(role, selection, policy, resolved=None):

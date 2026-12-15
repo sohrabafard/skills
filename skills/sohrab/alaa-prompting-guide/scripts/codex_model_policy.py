@@ -57,7 +57,7 @@ def validate_policy(policy: dict) -> list[str]:
         if not isinstance(spec, dict) or spec.get("selection_enabled") is not False:
             errors.append(f"{legacy}: historical support must remain selection-disabled")
     for model, spec in models.items():
-        if model not in HISTORICAL_MODELS | {"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"}:
+        if model not in HISTORICAL_MODELS | {"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"}:
             errors.append(f"{model}: unsupported exact model ID")
         if not isinstance(spec, dict):
             errors.append(f"{model}: model specification must be an object")

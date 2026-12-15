@@ -20,7 +20,7 @@ This file owns Claude Code selection and activation mechanics. A model or API ca
 **Effort.**
 
 - Since 2.1.292 an effort given at a non-fork invocation overrides the frontmatter effort and the session effort, and it persists on resume (9 October 2026).
-- With neither an effort field nor an effort parameter, a subagent on the main model uses the session level; on a different model that level does not apply (14 November 2026).
+- With neither an effort field nor an effort parameter, a subagent runs at the first of these that is set: `CLAUDE_CODE_EFFORT_LEVEL`; the effort of the subagent that spawned it, or a level set for the current turn only, such as a skill's `effort`; `CLAUDE_CODE_SUBAGENT_EFFORT`. With none of these, a subagent on the main model uses the session level; on a different model that level does not apply. A fork, a forked skill and a teammate are outside this order (sub-agents, 15 December 2026).
 - `CLAUDE_CODE_EFFORT_LEVEL` supersedes the invocation and the frontmatter. Model support and effective caps can step an unsupported level down.
 - Managed roles omit model and effort, so on that verified surface the dispatch provides BOTH controls explicitly. Inspect how force settings, environment variables, hooks and the provider resolve them; omitted pins alone prove neither pair.
 - On an older, forked or unsupported surface, use an available exact verified realization or block the affected lane. Never treat inheritance as selection. Main-session configuration stays external.
@@ -44,7 +44,7 @@ Use Claude Code's native Advisor for executor consultations. The orchestrator's 
 **Start.** Use `/advisor <model>` in a supported Code session. At launch, `--advisor <model>` overrides the `advisorModel` setting. Give a supported `sonnet`, `opus` or `fable` alias or a full model ID.
 
 - `/advisor` also works with `-p`, in the Agent SDK, and in the desktop app from v2.1.260. `/advisor off` turns the advisor off (17 November 2026).
-- An invalid pair given with `--advisor` exits at launch; a background session starts without the advisor instead (17 November 2026).
+- An `--advisor` model exits at launch in four cases: the main model supports no advisor, the requested model cannot act as an advisor, an `availableModels` allowlist excludes it, or Fable still needs the usage-credits consent. A background session starts without the advisor instead. An advisor that ranks below the main model causes no exit: the session starts, and the main model runs without the advisor (15 December 2026).
 
 **Preflight.** The advisor is experimental. It needs the Anthropic API, Claude Platform on AWS, or Claude Models on Google Cloud (Anthropic managed); the two cloud providers need v2.1.300 or later. It is not available on Amazon Bedrock, Google Cloud's Agent Platform or Microsoft Foundry. It needs a feature-flag fetch, so `DISABLE_TELEMETRY` breaks it (17 November 2026). Before you depend on it, resolve the alias and verify support on the actual Code version, provider, account, managed allowlist and entitlement. Inspection grants neither configuration authority nor paid execution authority.
 
@@ -59,7 +59,7 @@ Use Claude Code's native Advisor for executor consultations. The orchestrator's 
 
 Haiku 5.5 needs v2.1.293 or later. The platform page requires an advisor at least as capable as the executor (17 November 2026).
 
-Claude Code attaches no lower-ranked advisor: an Opus or Sonnet advisor set through `/advisor` or the `advisorModel` setting on a Fable 5.2 main model runs no consultation and raises no error; given with `--advisor`, the same pair exits at launch. The `/advisor` command output and a notification show that the pair is not accepted. A subagent whose own model satisfies the pairing can still use the advisor (17 November 2026).
+Claude Code attaches no lower-ranked advisor: an Opus or Sonnet advisor set through `/advisor` or the `advisorModel` setting on a Fable 5.2 main model runs no consultation and raises no error; given with `--advisor`, the same pair starts the session without the advisor. The `/advisor` command output and a notification show that the pair is not accepted. A subagent whose own model satisfies the pairing can still use the advisor (15 December 2026).
 
 **What the advisor receives.** The model-request transcript, including system context, tool interactions and partial output, as quoted context. It has no tools and no context management of its own.
 
@@ -126,7 +126,7 @@ A bundled skill that re-runs a prompt inside the current session. Limits that ch
 
 For definition files, their directories and the frontmatter field list, read `references/80-subagent-authoring.md`; it holds the one list.
 
-- `Explore` and `Plan` skip CLAUDE.md and the parent session's git status; every other subagent loads both. `Explore` inherits the main conversation's model, capped at Opus on the Claude API. To hold exploration on a cheaper model, define a user or project subagent named `Explore` with `model: haiku`.
+- `Explore` and `Plan` skip CLAUDE.md and the parent session's git status; every other subagent loads both. `Explore` runs on the parent conversation's model. With a Fable parent it runs on the model of the `opus` alias under a Claude subscription, a Console account or an LLM gateway, and it stays on Fable on Bedrock, Agent Platform, Foundry, Claude Platform on AWS and a Claude apps gateway (15 December 2026). To hold exploration on a cheaper model, define a user or project subagent named `Explore` with `model: haiku`.
 - `isolation: worktree` gives the subagent a repository copy in a temporary git worktree, removed automatically when the subagent changes nothing. Use it when lanes would contend on the same files.
 - Worktree base (worktrees, 21 October 2026): the default `worktree.baseRef: "fresh"` branches from `origin/HEAD`, so a local base ahead of its remote starts lanes behind it. `"head"` branches from the current local `HEAD`. No value names a commit. `alaa-workflow references/workspace-and-integration.md` owns the lane base rule.
 - An authorization to run subagents or parallel lanes requires current host delegation authority. Before you write one for current Opus or Fable, read `references/06-invocation-and-composition.md`.
@@ -136,7 +136,7 @@ Two caps govern subagent use ([sub-agents](https://code.claude.com/docs/en/sub-a
 | Cap | Default | Variable |
 |---|---|---|
 | Nesting depth | On — up to three layers below the main conversation | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`; `1` disables nesting |
-| Concurrent subagents | 20 running at once | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` |
+| Concurrent subagents | At least 20 running at once (15 December 2026) | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` |
 
 - At the concurrency cap a spawn with the Agent tool fails with `Concurrent subagent limit reached`, and the error tells Claude not to retry. Spawning succeeds again when the running count drops below the cap. Sessions with ultracode active are exempt.
 - No cap limits the total number of subagents spawned in a session; `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` has been a no-op since v2.1.224.
@@ -149,13 +149,13 @@ Two caps govern subagent use ([sub-agents](https://code.claude.com/docs/en/sub-a
 A dynamic workflow is a JavaScript script that orchestrates subagents; a separate runtime runs it in the background. Control flow is deterministic code. Only `agent(...)` calls are model-powered, and `pipeline(...)` runs one agent per list item. Intermediate results stay in script variables, outside Claude's context.
 
 - `ultracode` anywhere in a prompt, or a request in your own words, starts a one-off workflow without changing session effort. The keyword opts in only from human-typed input: not from a `-p` prompt, an unstamped SDK prompt, a scheduled-task prompt, or a relayed webhook or PR comment.
-- `/effort ultracode` makes Claude plan a workflow for every substantive task in the session. It combines `xhigh` effort with automatic orchestration and is a Claude Code setting, not a model effort level.
+- `/effort ultracode` makes Claude plan a workflow for every substantive task in the session, at the effort level that the session already has. It is a Claude Code setting, not a model effort level. Only the `--effort ultracode` flag and the Agent SDK `effortLevel: "ultracode"` value also set the level to `xhigh` (model-config, 15 December 2026; from v2.1.284).
 
 Runtime constraints that change a generated prompt. The exit, relaunch, usage-limit pause and size-setting statements were verified 14 November 2026 against [workflows](https://code.claude.com/docs/en/workflows).
 
 - No mid-run user input: agent permission prompts and the usage-limit pause are the only pauses. The script has no direct filesystem or shell access.
 - Up to **16 concurrent agents**, fewer on machines with limited CPU cores, and **1,000 agents total per run**.
-- Workflow subagents always run in `acceptEdits` mode and inherit your tool allowlist whatever the session's permission mode, so pre-approve the commands they need before a long run.
+- Workflow subagents use your permission rules, and Claude Code picks their permission mode by the rules for any subagent (workflows, 15 December 2026). Pre-approve the commands they need before a long run.
 - A run resumes within the same session, and completed agents return cached results. After you exit, the run stops, but its saved results stay under the session's directory; resume with `claude --resume` and ask Claude to relaunch it. A fresh session starts the workflow over.
 - When an agent hits the claude.ai usage limit, the run pauses, starts no new agents, and continues shortly after the reset. It pauses only under the conditions the page lists, among them a claude.ai subscription session without usage-based billing, `autoContinueAtUsageLimit` on, a reset within 24 hours and no more than two earlier waits; otherwise the affected agent fails. The pause requires Claude Code v2.1.271 or later.
 - The Dynamic workflow size setting in `/config` sends an advisory agent-count target: `small` fewer than 5, `medium` fewer than 10, `large` fewer than 50, `unrestricted` none. The default is `medium`, or `small` on a Pro plan, from v2.1.271. A run that schedules more than 25 agents or projects past 1.5 million tokens raises an advisory `Large workflow` warning, suppressed when ultracode is on.

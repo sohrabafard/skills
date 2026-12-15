@@ -11,7 +11,7 @@
 - Main-session controls stay externally configured; an allocation does not change them.
 - The tables below are evidence inputs, not executable defaults. No source claim proves host availability, quality or local superiority.
 
-**Codex.** The active set is GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna (since 18 November 2026). Ordinary selection excludes GPT-6 Sol, GPT-6.1 Sol and GPT-6 Astra and keeps their effort snapshots as history. Use the newest member of the selected family that is verified, supported and eligible; a suitable Luna or Terra pair stays eligible. If the current Sol or Astra is unavailable, require an exact eligible realization or block the affected lane. Never fall back to a historical model.
+**Codex.** The active set is GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna (since 15 December 2026). Ordinary selection excludes GPT-6 Sol, GPT-6.1 Sol, GPT-6 Astra and GPT-6.2 Astra and keeps their effort snapshots as history. Use the newest member of the selected family that is verified, supported and eligible; a suitable Luna or Terra pair stays eligible. If the current Sol or Astra is unavailable, require an exact eligible realization or block the affected lane. Never fall back to a historical model.
 
 **Legacy request.** Record an explicit user request for a legacy model separately. It neither restores ordinary eligibility nor passes ordinary task-control validation.
 
@@ -19,7 +19,7 @@
 
 ## Official task guidance
 
-OpenAI matrix refreshed 18 November 2026; Claude rows refreshed 14 November 2026. Each current model reference holds that model's defaults per surface. The complete served selector asset was read as text, without execution or browser interaction. L = GPT-6 Luna, T = GPT-6.1 Terra, S = GPT-6.2 Sol, A = GPT-6.2 Astra. The asset also lists T medium as an alternative for "Adapt existing content", with Sol kept as primary.
+OpenAI matrix refreshed 15 December 2026; Claude rows refreshed 14 November 2026. Each current model reference holds that model's defaults per surface. The complete served selector asset was read as text, without execution or browser interaction, and its 27 rows equal the tables of the guide page. L = GPT-6 Luna, T = GPT-6.1 Terra, S = GPT-6.2 Sol, A = GPT-6.3 Astra. The asset also lists T medium as an alternative for "Adapt existing content" at the balanced and higher-quality priorities, with Sol kept as primary.
 
 | Category | Task | More usage | Balanced | Higher quality |
 |---|---|---|---|---|
@@ -29,41 +29,40 @@ OpenAI matrix refreshed 18 November 2026; Claude rows refreshed 14 November 2026
 | Deliverables | Create a coordinated set of files from input data | T high | S high | A high |
 | Deliverables | Turn source material into a final output | S medium | S high | A high |
 | Deliverables | Create a high-quality, complex deliverable | S high | A high | A xhigh |
-| Deliverables | Other (editorial fallback) | T medium | S medium | A medium |
+| Deliverables | Other | T medium | S medium | A medium |
 | Software engineering | Fix a well-scoped bug | L low | T low | S low |
-| Software engineering | Update or debug existing software | T medium | S medium | S xhigh |
-| Software engineering | Build application features | S low | S medium | S xhigh |
+| Software engineering | Update or debug existing software | T medium | S medium | A xhigh |
+| Software engineering | Build application features | S low | S medium | A xhigh |
 | Software engineering | Migrate an app or service | S medium | S high | A xhigh |
 | Software engineering | Build polished applications | S medium | A medium | A xhigh |
-| Software engineering | Other (editorial fallback) | S medium | S medium | A xhigh |
-| 3D/design | Design a page or interface (editorial fallback) | S medium | S high | A medium |
+| Software engineering | Other | S low | S medium | A xhigh |
+| 3D/design | Design a page or interface | A medium | A high | A xhigh |
 | 3D/design | Create editable 3D models | S high | A medium | A xhigh |
-| 3D/design | Animate a 3D model | S high | S xhigh | A xhigh |
-| 3D/design | Build interactive 3D experiences | S medium | S high | A xhigh |
-| 3D/design | Other (editorial fallback) | S medium | S high | A xhigh |
+| 3D/design | Animate a 3D model | A medium | A xhigh | A max |
+| 3D/design | Build interactive 3D experiences | S xhigh | A high | A xhigh |
+| 3D/design | Other | S medium | S high | A xhigh |
 | Research/analysis | Organize information and prioritize work | L medium | T medium | T high |
 | Research/analysis | Search documents, messages, and emails | L medium | L high | L xhigh |
-| Research/analysis | Research decisions and verify facts | S medium | S high | S xhigh |
-| Research/analysis | Analyze data and solve problems | L high | T high | S xhigh |
-| Research/analysis | Other (editorial fallback) | T medium | S medium | S xhigh |
+| Research/analysis | Research decisions and verify facts | S medium | S high | A xhigh |
+| Research/analysis | Analyze data and solve problems | S medium | S high | A xhigh |
+| Research/analysis | Other | T medium | S medium | S xhigh |
 | Computer use | Find visible controls in an app | T low | T medium | S high |
 | Computer use | Update specified records in an app | T low | T medium | S high |
 | Computer use | Test an app or website | T medium | T high | S high |
-| Computer use | Other (editorial fallback) | T low | T medium | S high |
+| Computer use | Other | T low | T medium | S high |
 
 Limits of the matrix:
 
-- It is a dated editorial starting point. The asset's policy note says: "The November 13 editorial review sets all three slider positions for each task. The September task scores in each rationale retain their original model identities. The October shared-task results cover GPT-6 Luna, GPT-6.1 Terra, GPT-6.1 Sol and GPT-6 Astra." It adds that November launch benchmarks give more context and that "the cited results apply to the model versions and reasoning settings tested". Read a score as a result of the model that it names.
-- Fix a well-scoped bug: all three cells are `low`, and the priority changes the model. The rationale still supports Luna for simple fixes and names Sol for a change that needs more repository context.
-- Research decisions and verify facts: the rationale says that higher effort is not required for every fact check.
-- Search: only xhigh was tested; the medium and high cells are editorial.
-- Find visible controls and Update specified records: the Terra cells cover visible controls and specified record updates with saved-state verification, "not arbitrary app navigation or recovery".
-- The animation choices and the rows marked editorial fallback are editorial.
+- It is a dated starting point. The guide says: "Treat the guidance on this page as a starting point." Its chart caption says: "Ratings are estimates drawn on benchmarks and task reviews." Its strengths table marks the Astra rating as an estimate for 3D and design, creating deliverables and computer use.
+- The asset of 15 December 2026 carries no policy note, no rationale and no score for a cell. It no longer marks a row as an editorial fallback; each category ends with a row named Other.
+- Fix a well-scoped bug: all three cells are `low`, and the priority changes the model.
+- Animate a 3D model: the higher-quality cell is A `max`, the only `max` cell.
+- Three statements come from the rationale text of the 18 November 2026 asset, which the current asset does not carry. Read them as dated history: higher effort is not required for every fact check; for Search, only xhigh was tested; the Terra cells of Find visible controls and Update specified records cover visible controls and specified record updates with saved-state verification, "not arbitrary app navigation or recovery".
 - No general reliability rate or saving follows.
 
 `references/12-gpt-6.md` holds the eight model and effort pairs of the guide's prose.
 
-The [Codex models page](https://learn.chatgpt.com/docs/models) (18 November 2026) names Terra for "everyday writing and visual work": clear communication, images and screens, and tasks across supported apps. Read `references/12-gpt-6.md` for the Terra pair of the guide and for Terra controls.
+The [Codex models page](https://learn.chatgpt.com/docs/models) (15 December 2026) names Terra for "everyday writing and visual work": clear communication, images and screens, and tasks across supported apps. Read `references/12-gpt-6.md` for the Terra pair of the guide and for Terra controls.
 
 | Claude workload/path | Source recommendation | Effort evidence |
 |---|---|---|
@@ -77,15 +76,15 @@ The [Codex models page](https://learn.chatgpt.com/docs/models) (18 November 2026
 | Bulk execution with difficult decisions | Cheaper executor plus frontier advisor, or a frontier orchestrator that delegates bulk work to lower-cost workers. For native Code candidates and preflight, read `references/41-claude-code-runtime-features.md`. | No default pair or effort |
 
 - The guide recommends Opus as the starting point for most workloads. Keep both the capability-first path and the efficiency-first path.
-- The API defaults above are Messages API defaults. The choosing-a-model, models overview and effort pages checked on 17 November 2026 state no Claude Code default for the 5.5 models; model-config was not re-read. Each model reference holds its Claude Code default.
+- The API defaults above are Messages API defaults. The Claude Code `model-config` page (15 December 2026) says that Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 "default to `medium`" in Claude Code. Each model reference holds its Claude Code default.
 - The Sonnet prompting page gives regression examples at higher effort, which rule out automatic maximization.
 - A local Fable admission belongs to the runtime orchestrator and stays distinct from the vendor's `xhigh` and `max` advice.
 
 Sources (refresh the current page and asset before reuse):
 
-- [OpenAI model selection](https://developers.openai.com/api/docs/guides/model-selection) and its [served selector asset](https://developers.openai.com/_astro/ModelSelection.react.DJwdUSJM.js) (18 November 2026; the asset name changes with each site build, so take the current one from the guide page)
+- [OpenAI model selection](https://developers.openai.com/api/docs/guides/model-selection) and its [served selector asset](https://developers.openai.com/_astro/ModelSelection.react.D7rJd3OI.js) (15 December 2026; the asset name changes with each site build, so take the current one from the guide page)
 - [Claude model selection](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model)
-- [Claude models overview](https://platform.claude.com/docs/en/about-claude/models/overview) (default effort row, 17 November 2026)
+- [Claude models overview](https://platform.claude.com/docs/en/models/overview) (default effort row, 17 November 2026; the earlier `about-claude/models/overview` address redirects here, 15 December 2026)
 - [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort)
 - [Sonnet prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5)
 

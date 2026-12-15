@@ -37,6 +37,8 @@ Write one objective, one stop condition and one validation loop. Size a goal lar
 - Above the cap, the TUI writes the full objective to `goal-objective.md` and stores a short file reference ([source](https://github.com/openai/codex/blob/rust-v0.163.0/codex-rs/tui/src/goal_files.rs#L121)).
 - The CLI source establishes neither Desktop composer behavior nor the limits of the active goal tool. Verify the target host and input path before you depend on the file route.
 
+**Persistent mode** ([long-running work](https://learn.chatgpt.com/docs/long-running-work), 15 December 2026). The page documents it for the desktop app with GPT-6.3 Astra. It is off by default, and "reasoning effort is fixed while Persistent mode is active". "On supported models, `/persistent` and `/goal` both turn on Persistent mode", and then "there's no separate goal to manage". No page documents it for the CLI or the IDE extension, or as a spawn control. Before you write a `/goal` for a host, verify which of the two behaviors that host and model give.
+
 **This is not Claude Code's `/goal`.** Never carry a `/goal` block between the runtimes unedited. `references/41-claude-code-runtime-features.md` states how the two differ in what proves completion, how each is enabled and what each costs.
 
 ## Subagents
