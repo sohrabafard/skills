@@ -126,7 +126,8 @@ Other binaries under `cmd/`: `alaa-api-contract`, `alaa-lint`, `alaa-metricname-
 **`httpkit` server bounds** come from validated env with boot-enforced clamps; the band is fixed in code and only
 the value inside it is tunable. `HTTP_READ_TIMEOUT` default 10s, range [1s, 300s]; `HTTP_WRITE_TIMEOUT` 30s,
 [1s, 900s]; `HTTP_IDLE_TIMEOUT` 120s, [1s, 1800s]; `HTTP_MAX_BODY_BYTES` 1 MiB, [1 KiB, 64 MiB]. An
-out-of-band or unparsable value fails boot and names the offending key. `ReadHeaderTimeout` equals `ReadTimeout`
+out-of-band or unparsable value fails boot and names the offending key. A consumer declares each key it may tune as a release
+input under `/alaa-services-contract` `references/15-deployment-and-runtime-contract.md`, *Deploy-time environment contract*. `ReadHeaderTimeout` equals `ReadTimeout`
 and is not separately configurable. `MaxHeaderBytes` is deliberately unset because `net/http` applies its own
 1 MiB default.
 
