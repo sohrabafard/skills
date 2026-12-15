@@ -88,8 +88,9 @@ or PgBouncer queue timeouts, and establishes no new database-acquisition guarant
 
 ### The waits inside one request
 
-The owner decided the Redis waits and the flush attempts on 2026-12-15; the total is derived by rule 1. Every value is a fixed number from env. Do not derive a value from the time that is left in
-a request; the clamp of step 2 above already shortens a wait at run time.
+The owner decided the Redis waits and the flush attempts on 2026-12-15; the total is derived by rule 1. Every value is a
+fixed number from env. Do not derive a value from the time that is left in a request; the clamp of step 2 above already
+shortens a wait at run time.
 
 | Wait | Default |
 |---|---|
