@@ -103,6 +103,11 @@ shortens a wait at run time.
 
 An explicit shorter bound of one dependency stays, such as the decision cache of `authz-sidecar`.
 
+A route with a budget of its own keeps it, and the defaults above do not apply to it. Today that is only `wa/wa-api`, whose
+report reads have their own budget (*The gateway originates it* above). It is the longest route budget of the gateway, so
+rule 6 and `PUBLIC_ROUTE_TIMEOUT` in deploy follow it: a WA report is never cut (owner, 2026-12-15). A new route with its own
+budget follows the same rules.
+
 The service refuses to start when its own values break rule 1, 2 or 3, and a test proves each refusal. The release render of
 the gateway and of deploy checks rules 4, 5 and 6, also with a test.
 
