@@ -53,8 +53,8 @@ OpenAI matrix refreshed 15 December 2026; Claude rows refreshed 14 November 2026
 
 Limits of the matrix:
 
-- It is a dated starting point. The guide says: "Treat the guidance on this page as a starting point." Its chart caption says: "Ratings are estimates drawn on benchmarks and task reviews." Its strengths table marks the Astra rating as an estimate for 3D and design, creating deliverables and computer use.
-- The asset of 15 December 2026 carries no policy note, no rationale and no score for a cell. It no longer marks a row as an editorial fallback; each category ends with a row named Other.
+- It is a dated starting point. The guide says: "Treat the guidance on this page as a starting point." Its chart caption says: "Ratings are estimates drawn on benchmarks and task reviews." Its strengths table marks every rating for 3D and design as an estimate, and the Astra rating for creating deliverables and for computer use.
+- The asset of 15 December 2026 carries no policy note and no score, and no rationale for a primary cell; only the Terra alternative of "Adapt existing content" has a note. It no longer marks a row as an editorial fallback; each category ends with a row named Other.
 - Fix a well-scoped bug: all three cells are `low`, and the priority changes the model.
 - Animate a 3D model: the higher-quality cell is A `max`, the only `max` cell.
 - Three statements come from the rationale text of the 18 November 2026 asset, which the current asset does not carry. Read them as dated history: higher effort is not required for every fact check; for Search, only xhigh was tested; the Terra cells of Find visible controls and Update specified records cover visible controls and specified record updates with saved-state verification, "not arbitrary app navigation or recovery".
