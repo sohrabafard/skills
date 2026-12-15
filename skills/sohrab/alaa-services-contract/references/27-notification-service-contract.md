@@ -76,7 +76,7 @@ snake_case, including nested objects, because PHP `json_decode` is case-sensitiv
 ### Roles
 
 - Producer service: publishes RabbitMQ commands to notification instead of calling it over business
-  HTTP (`auth`, `content`, `comment`, `ticket`, `wa`, `entitlement-api`, `assessment`, watchtime,
+  HTTP (`auth`, `content`, `comment`, `ticket`, `wa`, `entitlement-api`, watchtime,
   future services).
 - Notification service (the canonical **Notification Core** in the platform architecture): consumes
   commands and performs delivery/storage/user-projection work, with receipt-based deduplication.
@@ -189,7 +189,6 @@ consumer is wired. The contract-complete envelope is `notification.commands` (wh
 | `content`              | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | `comment`              | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | `ticket`               | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
-| `assessment`           | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | `wa`                   | Go      | producer                                    | `notification.commands`                                   | reserved                                                                 |
 | watchtime              | Laravel | producer                                    | `notification.commands`                                   | reserved                                                                 |
 

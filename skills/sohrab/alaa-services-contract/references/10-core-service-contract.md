@@ -29,7 +29,6 @@ Rules:
 Components currently under evaluation but expected to follow this contract where relevant:
 - `notification-core`
 - `realtime-hub`
-- `assessment`
 - delivery workers
 - queue or broker surfaces that expose service-owned metrics, traces, or readiness behavior
 

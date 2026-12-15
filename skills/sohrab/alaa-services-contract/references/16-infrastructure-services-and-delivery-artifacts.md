@@ -238,6 +238,8 @@ planned, not implemented, so the service owner keeps them equal by hand (deploy
 
 ## Retired services
 
+Exclude `assessment-service` (`assessment`) from delivery. See “Paused and retired services” in `05-scope-service-modes-and-auth-routing.md`.
+
 `entitlement-projector` is retired. The `relay` and `reflector` roles of `entitlement-api` own its work. Give it no delivery input, Sentry key, GitLab variable, contract, image, or per-service prompt. Remove any such entry you find.
 
 ## Responsibility matrix
