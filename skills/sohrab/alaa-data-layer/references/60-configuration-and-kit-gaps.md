@@ -23,7 +23,7 @@ is `/alaa-reliability-sla`. This file states keys and defaults only.
 | Key | Default | What `alaa-go-chi` does today | What that obliges |
 |---|---|---|---|
 | `REDIS_DIAL_TIMEOUT` | `1s` | key exists; same default | nothing |
-| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `20s` | key exists; default and maximum are `10s` | file a kit change request for the default and the maximum |
+| `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `20s` | key exists; default and maximum are `10s` | set `10s` until a kit release accepts `20s`; file a kit change request for the default and the maximum |
 | the cache wait and the cache pause | `5s` and `30s` | no key; `TagsConfig.ReadBudget` and `TagsConfig.FailureBackoff` take a value from the service | file a kit change request for the two keys; until then the service reads its own keys |
 | `REDIS_MAX_RETRIES` | `-1` (disabled) | key exists; same default | nothing |
 | `REDIS_POOL_SIZE` | `32` | key exists; same default | nothing |
@@ -102,11 +102,6 @@ budget in any case.
 - `PG_ROLLBACK_TIMEOUT` was ratified as decision D-13 on 2026-07-22 and does not exist in code. `pgkit/tx.go:28,33`
   rolls back with `context.WithoutCancel(ctx)`, an unbounded rollback: against a wedged server it holds the pooled
   connection with no ceiling. Ratified is not implemented. Write code against source, never against a decision log.
-- `outboxkit` has no publish timeout, no attempt counter, no backoff, and no quarantine.
-  `outboxkit/relay.go:100-109` retries a failing publish forever on the tick loop. The additions that would change
-  this (`OUTBOX_PUBLISH_TIMEOUT`, `OUTBOX_MAX_CONCURRENCY`, and the rest) are absent from code. Relay behaviour,
-  DLQ, and replay belong to `/alaa-async-messaging`; what this file records is that the
-  knobs do not exist, so no service may be configured as though they do.
 
 ## Divergences to reconcile, not to resolve locally
 

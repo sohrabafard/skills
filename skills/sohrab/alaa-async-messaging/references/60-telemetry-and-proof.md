@@ -90,7 +90,8 @@ A message-plane change that does not present these has not been reviewed, whatev
 3. The dead-letter target declared for every queue the change declares.
 4. The registry row for every new broker name, merged before or with this change.
 5. The two tests above, passing, on the deployed version.
-6. The consumer-bounds checker result covering each vhost, or all three manual results when it exits 2.
+6. The consumer-bounds checker at exit 0 in one run with one evidence file for each vhost, or exit 2 with all three manual
+   results reported.
 
 ## Evidence for the consumer-bounds checker
 

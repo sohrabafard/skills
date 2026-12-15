@@ -285,8 +285,8 @@ cover naming only. Verify vhost ownership, bindings, effective dead-letter routi
 coverage under their usual requirements. Resolve a C3 finding against this table only when source evidence
 identifies an existing queue, its owning service, and the exact listed name. Record the checker's raw
 exit separately. Findings on other names and unresolved
-topology findings still require evidence. Checker support for exact registry entries is tracked
-in `alaa-xjipw`. The deferred fleet migration is `alaa-0oud7`.
+topology findings still require evidence. The `/alaa-async-messaging` consumer-bounds checker
+applies this table to the exact owner and the listed work and failure pair. The deferred fleet migration is `alaa-0oud7`.
 
 ## Auth System Campaign ingress
 

@@ -289,11 +289,12 @@ Evidence and open owner questions for #22:
   nothing. **Open, for the `auth` owner:** correct that document.
 
 One row was added on 2026-12-15, when the owner raised the waits inside one request. The tools were read at `alaa-go-chi`
-v1.33.2, `alaa/cache-tags-laravel` v0.2.0 and the working trees of that day. Deployment was not checked.
+v1.33.2, `alaa/cache-tags-laravel` v0.3.0, `comment-service` branch `feat/comment-type-lists-and-cache-tags` at `74b914a`
+and the working trees of that day. Deployment was not checked.
 
 | # | Rule | Owning file | Conforms | Does not conform |
 |---|---|---|---|---|
-| 23 | The waits inside one request and their seven rules | `22-failure-load-and-deprecation-contract.md` | rule 3 in the kit and rule 5 in deploy are checked | kit: request budget 30 s, write timeout 35 s, `REDIS_CALL_TIMEOUT` maximum 10 s, and a flush repeats its three attempts for each 1000 keys, bounded only by the caller's context; `alaa/cache-tags-laravel`: cache wait maximum 1 s, two flush attempts, pause fixed at 5 s; `gateway`: request deadline and `timeoutServerSeconds` 60 s, hard stop 45 s; `auth`, `content`, `comment`, `news`, `entitlement-api`: handler budget 30 s; rules 1 and 2 are checked nowhere |
+| 23 | The waits inside one request and their seven rules | `22-failure-load-and-deprecation-contract.md` | rule 3 in the kit and rule 5 in deploy are checked; `alaa/cache-tags-laravel` v0.3.0: cache wait up to 10 s (default 5 s), three flush attempts, pause default 30 s, and rule 2 refused at boot; `comment` branch `feat/comment-type-lists-and-cache-tags` (not merged): request budget 70 s, and boot refuses values that break rules 1 to 3 | kit: request budget 30 s, write timeout 35 s, `REDIS_CALL_TIMEOUT` maximum 10 s, and a flush repeats its three attempts for each 1000 keys, bounded only by the caller's context; `gateway`: request deadline and `timeoutServerSeconds` 60 s, hard stop 45 s; `auth`, `content`, `comment` `main`, `news`, `entitlement-api`: handler budget 30 s; rules 1 and 2 are checked nowhere else |
 
 Corrections to note, because the evidence did not support the first reading:
 - #3: `entitlement-api` is keyset (`cursor` and `limit` reach the query services), but its survey shows

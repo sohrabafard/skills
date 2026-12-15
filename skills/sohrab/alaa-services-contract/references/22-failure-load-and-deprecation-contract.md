@@ -66,7 +66,9 @@ A service receiving `X-Request-Deadline-Ms` does four things, in this order:
 3. **Refuse rather than start work that cannot finish.** When `remaining_ms` is at or below zero, or is
    smaller than the next attempt's timeout, the service returns `503` with code `DEPENDENCY_UNAVAILABLE` and
    event `dependency.unavailable` **without making the call**. Starting a call that provably cannot complete
-   spends the dependency's capacity to produce a result nobody will read.
+   spends the dependency's capacity to produce a result nobody will read. A Redis call is the exception: step 2 shortens its
+   wait, and step 3 refuses it only when `remaining_ms` is at or below zero. A cache read, store or flush is never refused:
+   with no time left the service skips it, a skipped read is a miss and a skipped flush is a failed flush.
 4. **Forward the decremented value.** Every outbound internal HTTP call carries `X-Request-Deadline-Ms` set
    to the current `remaining_ms`, alongside `X-Request-Id` and `traceparent`. Forwarding the value it
    received unchanged restarts the budget at every hop, which is the failure this rule exists to prevent.

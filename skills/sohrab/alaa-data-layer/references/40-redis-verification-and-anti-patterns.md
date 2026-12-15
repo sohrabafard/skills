@@ -181,9 +181,12 @@ id that no longer exists, so no read accepts it.
 
 ### Invalidation flow
 
-1. After the commit, the domain raises an in-process event that names what changed. A rollback raises nothing. A commit
-   whose outcome is unknown raises the event too: the write may have landed, and an extra flush only costs a miss. If
-   that commit lands after the flush, the delivery in *Freshness rule* bounds the delay.
+1. The domain raises an in-process event that names what changed, and its flush runs only after the commit. A rollback
+   flushes nothing. A commit whose outcome is unknown flushes too: the write may have landed, and an extra flush only
+   costs a miss. If that commit lands after the flush, the delivery in *Freshness rule* bounds the delay. The lane file
+   states when the event is raised: Laravel raises it inside the transaction and registers the flush for after the commit
+   (`50-redis-laravel-octane.md`, *Invalidation and flush discipline*); Go raises it after the transaction
+   (`51-redis-golang.md`).
 2. One cache listener turns the event into tags and flushes them. Controllers, handlers and repositories call no flush,
    and the domain knows nothing about Redis.
 3. A write that moves a record from one dependency to another flushes the tags of both the old and the new one.
@@ -255,8 +258,6 @@ Each already stops a late write. They use one coarse generation or a special cas
 
 - `authz-sidecar: internal/decisioncache/cache.go` (`Lookup`): one `MGET` of the entry and its three tokens, and tokens
   created before the check runs. It is the closest to this design.
-- `comment-service: app/Repositories/PublicRootCountCache.php`: the generation is part of the entry key, and the flush
-  deletes it in an after-commit callback.
 - `auth: app/Repositories/Profile/ProfileCatalogRedisTransport.php`: a generation beside a `Cache::tags` entry. The flush
   writes a new generation because the tag flush alone does not stop a late store.
 
@@ -332,7 +333,9 @@ What these look like in a diff, so they are caught before they ship:
 - A tag id obtained after the load started, or an entry stored with ids that were read after the load.
 - A cache key literal with no tenant segment and no version segment.
 - A `Set` or `SETEX` with no TTL argument, or a TTL computed from a nullable that can reach zero.
-- A retry loop around a Redis command on the request path.
+- A retry loop around a Redis command on the request path. The exception is the after-commit tag flush: it makes exactly
+  the number of attempts of `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`, each bounded
+  by the cache wait, inside the library or the one adapter. Never resend the `SET NX` that creates a tag with the same id.
 - A new index in a migration with no query named in the same change.
 - A `CREATE INDEX CONCURRENTLY` inside a transaction-wrapped migration.
 - A transaction that performs an HTTP call, publishes to a broker, or sleeps.
