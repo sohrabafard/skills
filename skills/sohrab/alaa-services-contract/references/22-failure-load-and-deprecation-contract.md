@@ -127,8 +127,8 @@ the gateway and of deploy checks rules 4 to 7, also with a test.
 6. The gateway hard stop is at least the longest path of one request through the gateway, so that a drain cuts no request
    that is still inside its budget (owner, 2026-12-15). For each route the path is the body wait, plus the bound of the
    authorization check (connect and server timeout of the authorization hop), plus the route budget. The body wait is the
-   `wait-for-body` time of a `POST` whose body the authorization sidecar inspects, which the gateway sets to its
-   `timeout server`; it is 0 on every other route. Source: gateway `charts/gateway/templates/configmap.yaml`
+   `wait-for-body` time of a `POST` whose body the authorization sidecar inspects; it is 0 on every other route. Today the
+   gateway sets it to its `timeout server`, and whether it gets a separate limit is an open owner decision. Source: gateway `charts/gateway/templates/configmap.yaml`
    (`http-request wait-for-body`) and `docs/errors-events-observability/70-body-inspection-memory.md`, read at `9c836a0`
    on 2026-12-15: HAProxy waits for that body before the authorization check, and `timeout http-request` bounds only the
    headers.
@@ -195,7 +195,8 @@ reason in its own repository docs.
 A cache read has a shorter Redis wait than this row: *The waits inside one request* states both.
 
 The two authorization hops are deploy-tuned defaults, not load-tested constants. The gateway hop is the chart
-value `authzSidecar.timeouts.connectSeconds` and `serverSeconds` (gateway `charts/gateway/values.yaml`); the
+value `authzSidecar.timeouts.connectMs` and `serverMs` (gateway `charts/gateway/values.yaml`), which the container variables
+`GATEWAY_AUTHZ_SIDECAR_CONNECT_TIMEOUT_MS` and `GATEWAY_AUTHZ_SIDECAR_SERVER_TIMEOUT_MS` override, each 1 to 5000 ms; the
 sidecar's OpenFGA deadline is `AUTHZ_SIDECAR_OPENFGA_TIMEOUT`. Deploy sets them per environment.
 
 Two hops carry no retry deliberately. The gateway authorization hop is on the critical path of every
