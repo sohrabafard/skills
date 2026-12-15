@@ -38,6 +38,13 @@ judgment cannot be debugged. Exact detail lives in `references/`; this file rout
   delivery paths, and open no finding, follow-up or owner question about its missing, different or default CORS
   values. Leave existing backend values unchanged unless the owner asks. The `gateway` repository owns the gateway
   rules in `<repo>/docs/shared/30-cors.md`.
+- A setting that follows from other settings is a derived value (owner, 2026-12-15), for example the gateway hard stop
+  and termination grace period, `PUBLIC_ROUTE_TIMEOUT`, a gateway route budget, and the release-derived `OCTANE_*`
+  values. Its one formula owner computes it at render or deploy time from the input settings. Never set a derived
+  value by hand: a hand-set copy drifts from its inputs. The file that holds it marks it "derived, do not edit" and
+  names its formula. The render or deploy refuses an explicit value that disagrees with the formula. For the gateway
+  and request-wait inputs, derived values and formulas, read *The waits inside one request* in
+  `references/22-failure-load-and-deprecation-contract.md`.
 - Logs, traces, metrics, and exception evidence are part of done for every long-lived Ala service.
 - Keep reference paths relative to this skill folder and repository paths repo-relative, so the skill works
   on any machine.

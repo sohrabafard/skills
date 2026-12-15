@@ -94,9 +94,8 @@ The owner decided the Redis waits and the flush attempts on 2026-12-15; the tota
 fixed number from env. Do not derive a value from the time that is left in a request; the clamp of step 2 above already
 shortens a wait at run time.
 
-Each value below is an input or a derived value (owner, 2026-12-15). An operator sets an input. Deploy or the release render
-computes a derived value from its rule, and nobody sets it by hand. The file that sets a derived value marks it
-"derived, do not edit" and names its rule.
+Each value below is an input or a derived value (owner, 2026-12-15). An operator sets an input. The derived-value bullet
+of *Hard contract rule* in this skill's `SKILL.md` owns how a derived value is set; its formula is the rule named here.
 
 - **Inputs:** the waits in the table except the total; the PostgreSQL acquire budget; the authorization-path budget; the
   connect and server timeout of the gateway authorization hop; the body-wait limit; each backend's largest handler budget and
