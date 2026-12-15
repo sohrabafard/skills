@@ -16,7 +16,6 @@ Rules:
 |---|---|---|
 | `auth` | canonical auth and profile truth, OTP login, token lifecycle, RBAC compilation, trusted profile APIs | downstream services trust gateway-derived identity and must not duplicate canonical auth or profile ownership |
 | `content` | macroservice for `course`, `set`, and `content`; long-term learning-content source of truth | use `content` for the new educational-content domain model instead of reviving legacy `vod` ownership |
-| `vod` | legacy learning and playback service during migration | keep it aligned to the same platform contract while moving learning-content responsibilities to `content` |
 | `comment` | tenant-scoped comments, replies, likes, moderation, durable outbox publication | frontends and backends use the comment API or comment events and must not read or write comment tables directly |
 | `ticket` | support-ticket management, ticket messages, queue-driven notifications, local user projection | protected routes trust gateway-derived context; cross-service consumers must go through the ticket API and must not couple to ticket tables |
 | `wa` | watch-time and analytics: Vector ingestion into ClickHouse, and `wa-api`, a Go read service on the `alaa-go-chi` kit behind the gateway that serves the reports and scopes them by `X-Admin-Scopes` | non-Laravel runtime is fine, but it must still align to Ala operational and observability naming where applicable; `wa-api` follows the trusted-header contract like any backend |
@@ -42,7 +41,7 @@ Rules:
 Rules:
 - Derive the `service` field from `APP_NAME` or an equivalent service-level config.
 - Keep it stable and machine-readable.
-- Use the actual Ala service identifier such as `auth`, `content`, `comment`, `ticket`, `gateway`, `entitlement-api`, `authz-sidecar`, `notification`, `vod`, or `wa`.
+- Use the actual Ala service identifier such as `auth`, `content`, `comment`, `ticket`, `gateway`, `entitlement-api`, `authz-sidecar`, `notification`, or `wa`.
 - Do not return framework or runtime names such as `Laravel`, `Go`, `Node`, or `PHP`.
 - Do not decorate the value with environment or version strings.
 

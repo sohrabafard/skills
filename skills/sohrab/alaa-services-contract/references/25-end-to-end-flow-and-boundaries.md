@@ -35,8 +35,6 @@ Rules:
   - canonical auth and profile source of truth for sign-in, tokens, sessions, profile truth, and trusted identity APIs
 - `content`
   - new macroservice for `course`, `set`, and `content`
-- `vod`
-  - legacy learning and playback service during migration; on the deprecation path for learning-content ownership
 - `comment`
   - discussion service for comments, replies, likes, moderation, and related activity
 - `ticket`
@@ -77,7 +75,7 @@ In a normal user journey:
 - a learner calls a gateway-facing route
 - if the route is protected, the gateway verifies the token, strips spoofed internal headers, injects trusted context such as `X-User-Id` and `X-Project-Id`, and decides whether request-time authorization is also required
 - sign-in and token refresh flows reach `auth`
-- every new learning-content integration targets `content`; only traffic already migrating may still pass through `vod`, and no new integration is built against `vod`
+- every new learning-content integration targets `content`; `vod` is retired
 - discussion actions reach `comment`
 - support actions reach `ticket`
 - watch or telemetry ingestion reaches `wa`
@@ -153,7 +151,7 @@ Rules:
 - for auth terms acceptance and the retired `accept-terms` flow, read `05-scope-service-modes-and-auth-routing.md`, which owns the auth policy routing
 
 Route-shape reminder:
-- gateway-facing routes may include a service prefix such as `/auth`, `/content`, `/comment`, `/ticket`, `/vod`, `/wa`, or `/entitlement`
+- gateway-facing routes may include a service prefix such as `/auth`, `/content`, `/comment`, `/ticket`, `/wa`, or `/entitlement`
 - the current default public gateway service-prefix map for frontend clients and framework-free SDKs is:
   - `auth` -> `/auth`
   - `content` -> `/content`
@@ -486,7 +484,7 @@ This file gives one concise picture of:
 - what the public client is allowed to do
 - what the gateway owns
 - what backend services own
-- how `content` and legacy `vod` fit during migration
+- why learning-content integrations target `content`
 - where async boundaries belong
 
 That helps agents keep frontend, gateway, and backend work consistent instead of treating each repository as an isolated system.
