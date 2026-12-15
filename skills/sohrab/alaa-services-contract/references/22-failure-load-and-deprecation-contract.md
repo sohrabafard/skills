@@ -104,7 +104,7 @@ shortens a wait at run time.
 An explicit shorter bound of one dependency stays, such as the decision cache of `authz-sidecar`.
 
 The service refuses to start when its own values break rule 1, 2 or 3, and a test proves each refusal. The release render of
-the gateway and of deploy checks rules 4 and 5, also with a test.
+the gateway and of deploy checks rules 4, 5 and 6, also with a test.
 
 1. Redis command + (1 + flush attempts) x cache wait + PostgreSQL acquire budget (*Pool wait*) + `10000 ms` for the query and
    the response is at most the total HTTP budget. With the defaults, 20 + 20 + 20 + 10 = 70 s. The attempts bound the whole
@@ -114,6 +114,8 @@ the gateway and of deploy checks rules 4 and 5, also with a test.
 3. The HTTP write timeout of the server is above the total HTTP budget, so that a late request can still send its error.
 4. The gateway budget of a route is at least the authorization-path budget plus the backend budget.
 5. The backend budget is at most the termination grace period minus the `preStop` sleep.
+6. The gateway hard stop is at least its longest route budget, so that a drain cuts no request that is still inside its budget
+   (owner, 2026-12-15).
 
 Rule 1 covers one ordinary Redis command, one cache read and one flush. A request that runs more of them against a silent Redis
 can end at its deadline.
