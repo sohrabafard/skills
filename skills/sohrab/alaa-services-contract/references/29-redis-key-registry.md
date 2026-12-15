@@ -68,8 +68,8 @@ that the owner approved on that day).
 - **A tag with no project** omits the `<project_id>` segment, and its digest takes an empty `<project_id>` field.
 - **Value.** 128 bits from a cryptographic random source, as 32 lowercase hexadecimal characters. Any other value is a
   miss.
-- **TTL.** The registry row states one finite TTL for the tag, at least as long as the longest TTL of an entry that
-  stores the tag.
+- **TTL.** The registry row states one finite TTL for the tag. `/alaa-data-layer`
+  `references/40-redis-verification-and-anti-patterns.md`, section *Invariants*, sets its lower bound.
 
 - **Entry digest.** When the inputs of an answer hold a user id or do not fit a key, the entry key carries
   `<question_hmac>`: the same digest over two fields, the `<resource>` segment and the serialized inputs. The inputs are
@@ -107,7 +107,8 @@ Status: `live` is in code and conforms; `planned` is an accepted design not yet 
 non-conforming, with the conforming target. Inventory read from working
 trees on 2026-10-10; `authz-sidecar` rows re-read at `ac89ce0` (CACHE-1 P5) and at `c7f5286` (kid segment); the `auth:sms:v1:` and
 `auth:totp:` rows re-read at `auth` `8fa95e7` on 2026-10-21 (Phases 5 to 8 are merged into `auth` `main`); the
-`entitlement-api` rows read at `dcaf945` on 2026-12-12, and their changes that wait for the TTL at `10f7fb5` on 2026-12-15.
+`entitlement-api` rows read at `dcaf945` on 2026-12-12, and their changes that wait for the TTL at `10f7fb5` on 2026-12-15;
+the `comment` rows read at `74b914a` on 2026-12-15.
 
 ### Cached answers
 
@@ -147,6 +148,48 @@ Tag key template: `entitlement-api:<env>:<project_id>:cache-tag:<kind>:<tag_id>:
 | `object-project`, `object-course`, `object-set`, `object-content` | The object that a grant is given on | Each change of a grant on that object or of the object's stored ancestors, for the old and the new object |
 | `project-grants`, `<tag_id>` `all` | Every grant of the project | Each grant change in the project. `object-project` is separate: it covers only grants on the project object |
 
+**`comment`** (repository `comment-service`). Read at `74b914a` on branch `feat/comment-type-lists-and-cache-tags` on
+2026-12-15, not yet merged. Source: `comment-service: app/Support/Cache/CachedAnswer.php` (answers, allowed delay, tag
+limits), `app/Support/Cache/CommentCacheTags.php` (tags and the flush of each write), `config/comments.php` (TTLs). The
+service documents its own cache behaviour in `comment-service: docs/contracts/comment/cache-invalidation.md`, section
+*Service answer cache*. Every entry key is `comment:<env>:<project_id>:<answer>:<question_hmac>:v1`, written through
+`alaa/cache-tags-laravel` on the `cache-tags` connection, database 0. The TTL of `<answer>` is
+`COMMENT_CACHE_<ANSWER>_TTL_SECONDS`, default and maximum the allowed delay. `COMMENT_ANSWER_CACHE_ENABLED=false` turns
+every answer off. A page with a cursor also ends at the cursor expiry.
+
+| Answer | Key template | Why it is cached | Allowed delay | TTL | Tags stored | Changes that wait for the TTL | Status |
+|---|---|---|---|---|---|---|---|
+| Public `disqus` root pages | `comment:<env>:<project_id>:comment-list:<question_hmac>:v1` | The public comment list of a target | 30 s | `COMMENT_CACHE_COMMENT_LIST_TTL_SECONDS`, 30 s | `public-list` for each of the two root types | A new, published, restored or unhidden root; a new reply shown under its root; like and reply counts; a changed author name (owner's decision, recorded in `CommentCacheTags::changedBy`) | live |
+| `disqus` `meta.counts` and `meta.minute_counts` | `comment:<env>:<project_id>:comment-minute-counts:<question_hmac>:v1` | Counted on every list read; one load per host | 30 s | `COMMENT_CACHE_COMMENT_MINUTE_COUNTS_TTL_SECONDS`, 30 s | As `comment-list` | A new, published, restored or unhidden root | live |
+| `disqus` replies through `parent_id` | `comment:<env>:<project_id>:comment-replies:<question_hmac>:v1` | Thread expansion | 30 s | `COMMENT_CACHE_COMMENT_REPLIES_TTL_SECONDS`, 30 s | As `comment-list`, and `thread-replies` of the parent | Like and reply counts; a changed author name | live |
+| `note` pages and their replies | `comment:<env>:<project_id>:own-target-notes:<question_hmac>:v1` | A user's notes on a target | 180 s | `COMMENT_CACHE_OWN_TARGET_NOTES_TTL_SECONDS`, 180 s | `note-owner` | A changed author name | live |
+| `GET /me/notes` | `comment:<env>:<project_id>:own-notes:<question_hmac>:v1` | A user's notes on every target | 180 s | `COMMENT_CACHE_OWN_NOTES_TTL_SECONDS`, 180 s | `note-owner` | none | live |
+| `viewer_reaction` on list items | `comment:<env>:<project_id>:viewer-reactions:<question_hmac>:v1` | Read with every list page of a signed-in user | 30 s | `COMMENT_CACHE_VIEWER_REACTIONS_TTL_SECONDS`, 30 s | `viewer-reactions` | none | live |
+| Moderation queue pages | `comment:<env>:<project_id>:moderation-queue:<question_hmac>:v1` | The moderators' work list | 30 s | `COMMENT_CACHE_MODERATION_QUEUE_TTL_SECONDS`, 30 s | `queue-status` of the filtered status | A new visible comment; counts such as likes, replies and open flags | live |
+| Moderation queue counts | `comment:<env>:<project_id>:moderation-queue-counts:<question_hmac>:v1` | Read with the queue | 30 s | `COMMENT_CACHE_MODERATION_QUEUE_COUNTS_TTL_SECONDS`, 30 s | `queue-status` of each counted status, at most 4 | As the queue pages | live |
+| One moderation comment | `comment:<env>:<project_id>:moderation-comment:<question_hmac>:v1` | The moderation detail view | 30 s | `COMMENT_CACHE_MODERATION_COMMENT_TTL_SECONDS`, 30 s | `moderation-comment` | Reply and like counts | live |
+| Moderation history | `comment:<env>:<project_id>:moderation-history:<question_hmac>:v1` | The audit trail of a comment | 180 s | `COMMENT_CACHE_MODERATION_HISTORY_TTL_SECONDS`, 180 s | `moderation-history` | none | live |
+| Moderation flags | `comment:<env>:<project_id>:moderation-flags:<question_hmac>:v1` | The flag list | 30 s | `COMMENT_CACHE_MODERATION_FLAGS_TTL_SECONDS`, 30 s | `moderation-flags` | A new flag | live |
+| Target closure | `comment:<env>:<project_id>:target-closure:<question_hmac>:v1` | Read by every composer of a target | 180 s | `COMMENT_CACHE_TARGET_CLOSURE_TTL_SECONDS`, 180 s | `target-closure` | none | live |
+| Moderator roster behind `author_scope=non_moderators` | `comment:<env>:<project_id>:moderator-roster:<question_hmac>:v1` | Read by each filtered queue read | 300 s | `COMMENT_CACHE_MODERATOR_ROSTER_TTL_SECONDS`, 300 s | `moderator-roster` | none | live |
+| `GET /moderation/settings` | `comment:<env>:<project_id>:project-settings:<question_hmac>:v1` | Project comment settings for display; the publication decision of a write and the answer of a `PATCH` read PostgreSQL | 180 s | `COMMENT_CACHE_PROJECT_SETTINGS_TTL_SECONDS`, 180 s | `project-settings` | none | live |
+
+Tag key template: `comment:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1`, TTL `CACHE_TAGS_TAG_TTL_SECONDS`, 600 s.
+
+| `<kind>` | Names | Flushed after the commit of |
+|---|---|---|
+| `public-list` (by digest) | The root comments of one root type on one target: lineage, story, commentable type and id | A change to a comment that was publicly visible, for its old and new lists; for a reply, the lists of both root types |
+| `thread-replies` | The replies under one comment, by its public id | A new visible reply, and a change to a comment that is or was publicly visible, for its parent and its thread root |
+| `note-owner` (by digest) | The private notes of one user | Each write to a note of that user |
+| `viewer-reactions` (by digest) | One user's reactions on one target | That user's reaction change on that target |
+| `queue-status` (by digest) | The queue of one comment status | A new `pending_review` comment; each change to a non-private comment, for its old and new status |
+| `moderation-comment` | One comment, by its public id | Each change to that non-private comment; a new or closed flag on it |
+| `moderation-history` | The audit trail of one comment, by its public id | Each audited write on that comment |
+| `moderation-flags`, `<tag_id>` `all` | Every flag of the project | A change of the status of a flag (a new flag waits); a change of status, deletion or a shown field of a non-private comment |
+| `target-closure` (by digest) | The closure state of one target | Closing or reopening the target |
+| `moderator-roster`, `<tag_id>` `all` | The moderators of the project | Each roster change |
+| `project-settings`, `<tag_id>` `all` | The comment settings of the project | Each settings change |
+
 ### Effective prefix per Laravel service
 
 Laravel writes `<REDIS_PREFIX><cache prefix><key>` with no separator added (`RedisStore::setPrefix`). Target
@@ -157,14 +200,15 @@ their own logical database or instance.
 |---|---|---|---|---|
 | `auth` | 1 (`config/database.php`) | `auth_database_` (same file) | `auth_cache_` (`config/cache.php`); store `file` in `.env.example` | `prometheus_auth_`, DB 1 (`config/observability.php`) |
 | `content` | 1 (`config/database.php:194`) | `content_` (`.env.example`) | `content` (`.env.example`) | `PROMETHEUS_content_` (`config/observability.php`) |
-| `comment` | 1 (`config/database.php`) | `comment_` (`.env.example`) | `comment` (`.env.example`) | `comment_prometheus_` (`config/observability.php:66`) |
+| `comment` | 1 (`config/database.php`); the answer caches use connection `cache-tags`, database 0, prefix `comment:<env>:` | `comment_` (`.env.example`) | `comment` (`.env.example`); empty on store `cache-tags` (`config/cache.php`) | `comment_prometheus_` (`config/observability.php:66`) |
 | `notification` | 1 (`config/database.php:178`) | `notification-database-` (`.env.example:64`) | `notification-cache-` (`.env.example:38`) | `<service_name>:prometheus:` (`config/observability.php:56`) |
 | `vod` | not read | empty (`.env.example:62`) | `vod_cache` (`.env.example:55`); sessions on Redis (`:49`) | `vod_prometheus_` (`config/observability.php:36`) |
 | `assessment-service` | 1 (`config/database.php:100`) | `assessment-service-database-` (`:79`) | store `array` (`.env.example:23`) | not read |
 
 ### Key templates
 
-Every registered key that is not in *Cached answers* above. The keys of `entitlement-api` are all in that section.
+Every registered key that is not in *Cached answers* above. The keys of `entitlement-api` are all in that section, and so
+are the answer caches of `comment`.
 
 | Current template | Source | Purpose | TTL | Invalidation | Status and target |
 |---|---|---|---|---|---|
@@ -196,11 +240,8 @@ Every registered key that is not in *Cached answers* above. The keys of `entitle
 | `sms:rate:bucket:mediana`, `sms:rate:override:mediana` | auth `app/Services/SmsRateLimiter.php` | Legacy Mediana token bucket and its operator override | Bucket 120 s; override not read | TTL | gap: no `<app>`, no `<env>`; target `auth:<env>:sms-rate:mediana:v1`, off the cache database |
 | `content:<env>:<project_id>:course-summary-page:first:v1` | content `app/Support/Content/Cache/RedisCourseSummaryCache.php` | PostgreSQL generation fingerprint and up to 100 viewer-neutral course summaries | `CONTENT_COURSE_SUMMARY_CACHE_TTL_SECONDS`: 1..300 s, default 30 s. The contract allows up to one hour for this cache, because every read verifies the generation and every write that affects the summary changes it | Transactional PostgreSQL generation change invalidates the entry immediately. Old values expire by TTL. | live (opt-in, cache database 0) |
 | `content:rating-aggregation:active` | content `app/Support/Content/Ratings/RatingAggregationDispatcher.php:35` | Aggregation lease | `ratings.aggregation.lease_seconds`, default 120 s (`:105-108`) | Owner forgets it (`:100-101`) | gap: `content:<env>:rating-aggregation-lease:v1`, off the cache database (a lock) |
-| `comment-service:settings` | comment-service `app/Services/SettingsService.php:11` | Settings | none (`rememberForever`, `app/Repositories/CachedSettingsRepository.php:19`) | Forget on save (`app/Models/Setting.php:39`) | gap: no TTL; target `comment:<env>:settings:v<major>`, global |
-| `comment:<env>:<project_id>:public-root-count:<scope_fingerprint>:<generation>:v1` | comment-service `app/Repositories/PublicRootCountCache.php` | Default-visible, exact-target public root count. The SHA-256 fingerprint binds the target scope and configured TTL. The value is one nonnegative integer. | `COMMENT_PUBLIC_ROOT_COUNT_CACHE_TTL_SECONDS`: zero disables the cache, one to 30 seconds from the Redis observation before PostgreSQL reads. Hits do not renew expiry. | Deleting the project generation after commit makes prior entries unreachable. TTL removes old entries. | live in code, opt-in on a dedicated standalone cache endpoint, database 0 |
-| `comment:<env>:<project_id>:public-root-count-generation:v1` | comment-service `app/Repositories/PublicRootCountCache.php` | Random project generation used to fence cache reads and fills. | Same configurable one-to-30-second TTL from generation creation. | Delete after a count-affecting PostgreSQL commit. Expiry also makes the previous generation unreachable. | live in code, opt-in on the same standalone cache endpoint, database 0 |
 | `show:lang:<locale>:id:<user_id>`, tag `users` | notification `app/Models/Base/BaseModel.php:55`; `app/Repositories/Base/BaseCacheRepository.php:21-27` | User by id | 86400 s (`BaseModel.php:35`) | Tag flush on write (`app/Services/User/UserService.php:37,43,58`) | gap: `notification:<env>:user:<user_id>:<locale>:v1` |
-| Laravel named limiters `md5(<name><by>)` plus `:timer` | content `AppServiceProvider.php:129-137`; comment-service `AppServiceProvider.php:128-147` | API and commenting rate limits | Limiter window, 60 s | Window expiry | gap: prefix `<app>:<env>:` and off the cache database; the hashed part is framework-generated |
+| Laravel named limiters `md5(<name><by>)` plus `:timer` | content `AppServiceProvider.php:129-137`; comment-service `app/Providers/AppServiceProvider.php` (`commenting`, `api`) | API and commenting rate limits | Limiter window, 60 s | Window expiry | gap: prefix `<app>:<env>:` and off the cache database; the hashed part is framework-generated |
 | Not enumerated | vod `app/`; auth `app/Classes/EloquentBuilderWithCache.php` | Legacy `Cache::` call sites and model-binding cache | `CACHE_*` constants | Not inventoried | gap: inventory owed by each owner |
 | `authz-sidecar:<env>:<project_id>:decision:<store_id>:<model_id>:<cmode>:<kid>:<canon_hmac>:v1` (no generation or evidence-digest segment: a new projection generation is a new store, so a new keyspace; `<cmode>` is `m` for `MINIMIZE_LATENCY` or `h` for `HIGHER_CONSISTENCY`; `<canon_hmac>` is `HMAC(K_key, ...)` over project, subject, relation, object, location digest and the catalog hierarchy; `<kid>` is the lowercase hex of the first 8 bytes of `HMAC-SHA256(K_mac, "kid")`, so a new `K_mac` is a new keyspace; authz-sidecar `c7f5286`) | `authz-sidecar: internal/decisioncache/keys.go`, `docs/deny-v2-checker.md` (*Time, keys and entries*); RFC 0007 §5 still shows the earlier template | Whole authorization decision | Allow 15 m, deny 15 s; bundle maxima 30 m, 45 s | Token rotation, then TTL | live (mode `redis` only; cache database 0) |
 | `authz-sidecar:<env>:<project_id>:project-token:v1` | RFC 0007 §5; `keys.go` | Project clear token (random 128-bit) | Created with a short TTL (the write-back cutoff `Q + E + skew` rounded up to 15 s); an entry write extends it to 60 m (`2 * hard_ceiling_ms`) (`authz-sidecar: internal/decisioncache/cache.go:46-56`) | Rotated by a project clear | live |
