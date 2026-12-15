@@ -124,10 +124,16 @@ the gateway and of deploy checks rules 4 to 7, also with a test.
    the route value unchanged. It is at least the largest handler budget of the backend plus the backend's write margin plus
    the gateway's margin.
 5. The backend budget is at most the termination grace period minus the `preStop` sleep.
-6. The gateway hard stop is at least its longest route budget plus the bound of the authorization check (connect and server
-   timeout of the authorization hop), so that a drain cuts no request that is still inside its budget (owner, 2026-12-15).
-7. `PUBLIC_ROUTE_TIMEOUT` in deploy is at least the same sum as rule 6, because the router in front of the gateway waits for
-   the authorization check and the backend leg together.
+6. The gateway hard stop is at least the longest path of one request through the gateway, so that a drain cuts no request
+   that is still inside its budget (owner, 2026-12-15). For each route the path is the body wait, plus the bound of the
+   authorization check (connect and server timeout of the authorization hop), plus the route budget. The body wait is the
+   `wait-for-body` time of a `POST` whose body the authorization sidecar inspects, which the gateway sets to its
+   `timeout server`; it is 0 on every other route. Source: gateway `charts/gateway/templates/configmap.yaml`
+   (`http-request wait-for-body`) and `docs/errors-events-observability/70-body-inspection-memory.md`, read at `9c836a0`
+   on 2026-12-15: HAProxy waits for that body before the authorization check, and `timeout http-request` bounds only the
+   headers.
+7. `PUBLIC_ROUTE_TIMEOUT` in deploy is at least the same longest path as rule 6, because the router in front of the gateway
+   waits for the body, the authorization check and the backend leg together.
 
 Rule 1 covers one ordinary Redis command, one cache read and one flush. A request that runs more of them against a silent Redis
 can end at its deadline.
