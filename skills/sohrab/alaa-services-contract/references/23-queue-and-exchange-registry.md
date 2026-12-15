@@ -84,8 +84,10 @@ using the supported connection URL or deployment inputs. Keep the default local 
 an operator chooses another one. Vhost placement does not add or change exchanges, queues, or
 bindings. Declare those only for registered traffic and keep the same names and ownership on
 either placement. When services share a vhost, grant each principal only the resources allowed
-by its service contract. No feature gets its own vhost or its own broker credentials: a feature uses
-its service's vhost and its service's one broker user.
+by its service contract. A service may hold more than one broker principal, for example a runtime user
+and a topology user. No feature gets its own vhost or its own broker principal: a feature uses its
+service's vhost and one of its service's existing broker connections. This adds no duty to change a
+service's existing principals.
 
 ## Naming grammar
 
@@ -202,8 +204,8 @@ Retired names, removed from this registry 2026-11-01. Never recreate, bind or co
 `entitlement.reconciliation` with their `.retry` and `.dlq` legs (legacy path gone at AP-6 closure, D-AP-10;
 `entitlement-api: internal/mq/topology.go:14-18` manages only `notif.retrieve_users`).
 
-One runtime broker user per service (owner decision D-AP-13, 2026-10-31): `entitlement-api` connects with one
-`RABBITMQ_URL` user for every role, and RabbitMQ TLS and credentials are the trust boundary. Registry rows
+Today each service connects with one runtime broker user, and no feature adds a user of its own. Owner decision
+D-AP-13, 2026-10-31: `entitlement-api` connects with one `RABBITMQ_URL` user for every role, and RabbitMQ TLS and credentials are the trust boundary. Registry rows
 do not require a per-role user or `user_id` identity check except the publisher identity check in
 [Auth System Campaign ingress](#auth-system-campaign-ingress). A service whose
 runtime user only consumes adds one topology user for its topology job: `wa` runs as `wa`, which may
