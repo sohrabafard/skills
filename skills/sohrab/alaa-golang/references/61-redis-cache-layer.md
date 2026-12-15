@@ -93,8 +93,7 @@ service uses the tags of `rediskit`, implements them in its own adapter, or upgr
 from the moment a service uses tags.
 
 The event, the one cache listener and the rule for consumers of another service's event are `/alaa-data-layer`
-`references/40-redis-verification-and-anti-patterns.md` *Invalidation flow*. In Go the use case raises the event after the
-commit. **Forbidden:** a flush or a key delete in a handler, a use case or a repository.
+`references/40-redis-verification-and-anti-patterns.md` *Invalidation flow*. **Forbidden:** a flush or a key delete in a handler, a use case or a repository.
 
 **Forbidden:** a broker event as the only invalidation of data that this service itself writes. Delivery adds a window in
 which the cache is wrong. The delivery and replay semantics belong to `/alaa-async-messaging`.

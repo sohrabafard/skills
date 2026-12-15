@@ -335,7 +335,7 @@ What these look like in a diff, so they are caught before they ship:
 - A `Set` or `SETEX` with no TTL argument, or a TTL computed from a nullable that can reach zero.
 - A retry loop around a Redis command on the request path. The exception is the after-commit tag flush: it makes exactly
   the number of attempts of `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`, each bounded
-  by the cache wait, inside the library or the one adapter. Never retry the `SET NX` that creates a tag.
+  by the cache wait, inside the library or the one adapter. Never resend the `SET NX` that creates a tag with the same id.
 - A new index in a migration with no query named in the same change.
 - A `CREATE INDEX CONCURRENTLY` inside a transaction-wrapped migration.
 - A transaction that performs an HTTP call, publishes to a broker, or sleeps.

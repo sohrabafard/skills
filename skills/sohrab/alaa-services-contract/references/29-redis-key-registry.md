@@ -103,7 +103,7 @@ template, under `<app>:<env>:`, with a TTL argument; cache keys sit in database 
 
 ## Registry
 
-Status: `live` is in code and conforms; `planned` is an accepted design not yet in code; `gap` is live and
+Status: `live` is in code and conforms; `planned` is an accepted design not yet in the main branch of its service; `gap` is live and
 non-conforming, with the conforming target. Inventory read from working
 trees on 2026-10-10; `authz-sidecar` rows re-read at `ac89ce0` (CACHE-1 P5) and at `c7f5286` (kid segment); the `auth:sms:v1:` and
 `auth:totp:` rows re-read at `auth` `8fa95e7` on 2026-10-21 (Phases 5 to 8 are merged into `auth` `main`); the
@@ -155,24 +155,26 @@ service documents its own cache behaviour in `comment-service: docs/contracts/co
 *Service answer cache*. Every entry key is `comment:<env>:<project_id>:<answer>:<question_hmac>:v1`, written through
 `alaa/cache-tags-laravel` on the `cache-tags` connection, database 0. The TTL of `<answer>` is
 `COMMENT_CACHE_<ANSWER>_TTL_SECONDS`, default and maximum the allowed delay. `COMMENT_ANSWER_CACHE_ENABLED=false` turns
-every answer off. A page with a cursor also ends at the cursor expiry.
+every answer off. A page with a cursor also ends at the cursor expiry. Until the branch merges, comment-service `main` still writes the
+`comment-service:settings` key (`rememberForever`) and the two `public-root-count` keys, which the branch removes; this
+registry lists only the keys of the branch.
 
 | Answer | Key template | Why it is cached | Allowed delay | TTL | Tags stored | Changes that wait for the TTL | Status |
 |---|---|---|---|---|---|---|---|
-| Public `disqus` root pages | `comment:<env>:<project_id>:comment-list:<question_hmac>:v1` | The public comment list of a target | 30 s | `COMMENT_CACHE_COMMENT_LIST_TTL_SECONDS`, 30 s | `public-list` for each of the two root types | A new, published, restored or unhidden root; a new reply shown under its root; like and reply counts; a changed author name (owner's decision, recorded in `CommentCacheTags::changedBy`) | live |
-| `disqus` `meta.counts` and `meta.minute_counts` | `comment:<env>:<project_id>:comment-minute-counts:<question_hmac>:v1` | Counted on every list read; one load per host | 30 s | `COMMENT_CACHE_COMMENT_MINUTE_COUNTS_TTL_SECONDS`, 30 s | As `comment-list` | A new, published, restored or unhidden root | live |
-| `disqus` replies through `parent_id` | `comment:<env>:<project_id>:comment-replies:<question_hmac>:v1` | Thread expansion | 30 s | `COMMENT_CACHE_COMMENT_REPLIES_TTL_SECONDS`, 30 s | As `comment-list`, and `thread-replies` of the parent | Like and reply counts; a changed author name | live |
-| `note` pages and their replies | `comment:<env>:<project_id>:own-target-notes:<question_hmac>:v1` | A user's notes on a target | 180 s | `COMMENT_CACHE_OWN_TARGET_NOTES_TTL_SECONDS`, 180 s | `note-owner` | A changed author name | live |
-| `GET /me/notes` | `comment:<env>:<project_id>:own-notes:<question_hmac>:v1` | A user's notes on every target | 180 s | `COMMENT_CACHE_OWN_NOTES_TTL_SECONDS`, 180 s | `note-owner` | none | live |
-| `viewer_reaction` on list items | `comment:<env>:<project_id>:viewer-reactions:<question_hmac>:v1` | Read with every list page of a signed-in user | 30 s | `COMMENT_CACHE_VIEWER_REACTIONS_TTL_SECONDS`, 30 s | `viewer-reactions` | none | live |
-| Moderation queue pages | `comment:<env>:<project_id>:moderation-queue:<question_hmac>:v1` | The moderators' work list | 30 s | `COMMENT_CACHE_MODERATION_QUEUE_TTL_SECONDS`, 30 s | `queue-status` of the filtered status | A new visible comment; counts such as likes, replies and open flags | live |
-| Moderation queue counts | `comment:<env>:<project_id>:moderation-queue-counts:<question_hmac>:v1` | Read with the queue | 30 s | `COMMENT_CACHE_MODERATION_QUEUE_COUNTS_TTL_SECONDS`, 30 s | `queue-status` of each counted status, at most 4 | As the queue pages | live |
-| One moderation comment | `comment:<env>:<project_id>:moderation-comment:<question_hmac>:v1` | The moderation detail view | 30 s | `COMMENT_CACHE_MODERATION_COMMENT_TTL_SECONDS`, 30 s | `moderation-comment` | Reply and like counts | live |
-| Moderation history | `comment:<env>:<project_id>:moderation-history:<question_hmac>:v1` | The audit trail of a comment | 180 s | `COMMENT_CACHE_MODERATION_HISTORY_TTL_SECONDS`, 180 s | `moderation-history` | none | live |
-| Moderation flags | `comment:<env>:<project_id>:moderation-flags:<question_hmac>:v1` | The flag list | 30 s | `COMMENT_CACHE_MODERATION_FLAGS_TTL_SECONDS`, 30 s | `moderation-flags` | A new flag | live |
-| Target closure | `comment:<env>:<project_id>:target-closure:<question_hmac>:v1` | Read by every composer of a target | 180 s | `COMMENT_CACHE_TARGET_CLOSURE_TTL_SECONDS`, 180 s | `target-closure` | none | live |
-| Moderator roster behind `author_scope=non_moderators` | `comment:<env>:<project_id>:moderator-roster:<question_hmac>:v1` | Read by each filtered queue read | 300 s | `COMMENT_CACHE_MODERATOR_ROSTER_TTL_SECONDS`, 300 s | `moderator-roster` | none | live |
-| `GET /moderation/settings` | `comment:<env>:<project_id>:project-settings:<question_hmac>:v1` | Project comment settings for display; the publication decision of a write and the answer of a `PATCH` read PostgreSQL | 180 s | `COMMENT_CACHE_PROJECT_SETTINGS_TTL_SECONDS`, 180 s | `project-settings` | none | live |
+| Public `disqus` root pages | `comment:<env>:<project_id>:comment-list:<question_hmac>:v1` | The public comment list of a target | 30 s | `COMMENT_CACHE_COMMENT_LIST_TTL_SECONDS`, 30 s | `public-list` for each of the two root types | A new, published, restored or unhidden root; a new reply shown under its root; like and reply counts; a changed author name (owner's decision, recorded in `CommentCacheTags::changedBy`) | planned: in code on the branch, not merged |
+| `disqus` `meta.counts` and `meta.minute_counts` | `comment:<env>:<project_id>:comment-minute-counts:<question_hmac>:v1` | Counted on every list read; one load per host | 30 s | `COMMENT_CACHE_COMMENT_MINUTE_COUNTS_TTL_SECONDS`, 30 s | As `comment-list` | A new, published, restored or unhidden root | planned: in code on the branch, not merged |
+| `disqus` replies through `parent_id` | `comment:<env>:<project_id>:comment-replies:<question_hmac>:v1` | Thread expansion | 30 s | `COMMENT_CACHE_COMMENT_REPLIES_TTL_SECONDS`, 30 s | As `comment-list`, and `thread-replies` of the parent | Like and reply counts; a changed author name | planned: in code on the branch, not merged |
+| `note` pages and their replies | `comment:<env>:<project_id>:own-target-notes:<question_hmac>:v1` | A user's notes on a target | 180 s | `COMMENT_CACHE_OWN_TARGET_NOTES_TTL_SECONDS`, 180 s | `note-owner` | A changed author name | planned: in code on the branch, not merged |
+| `GET /me/notes` | `comment:<env>:<project_id>:own-notes:<question_hmac>:v1` | A user's notes on every target | 180 s | `COMMENT_CACHE_OWN_NOTES_TTL_SECONDS`, 180 s | `note-owner` | none | planned: in code on the branch, not merged |
+| `viewer_reaction` on list items | `comment:<env>:<project_id>:viewer-reactions:<question_hmac>:v1` | Read with every list page of a signed-in user | 30 s | `COMMENT_CACHE_VIEWER_REACTIONS_TTL_SECONDS`, 30 s | `viewer-reactions` | none | planned: in code on the branch, not merged |
+| Moderation queue pages | `comment:<env>:<project_id>:moderation-queue:<question_hmac>:v1` | The moderators' work list | 30 s | `COMMENT_CACHE_MODERATION_QUEUE_TTL_SECONDS`, 30 s | `queue-status` of the filtered status | A new visible comment; counts such as likes, replies and open flags | planned: in code on the branch, not merged |
+| Moderation queue counts | `comment:<env>:<project_id>:moderation-queue-counts:<question_hmac>:v1` | Read with the queue | 30 s | `COMMENT_CACHE_MODERATION_QUEUE_COUNTS_TTL_SECONDS`, 30 s | `queue-status` of each counted status, at most 4 | As the queue pages | planned: in code on the branch, not merged |
+| One moderation comment | `comment:<env>:<project_id>:moderation-comment:<question_hmac>:v1` | The moderation detail view | 30 s | `COMMENT_CACHE_MODERATION_COMMENT_TTL_SECONDS`, 30 s | `moderation-comment` | Reply and like counts | planned: in code on the branch, not merged |
+| Moderation history | `comment:<env>:<project_id>:moderation-history:<question_hmac>:v1` | The audit trail of a comment | 180 s | `COMMENT_CACHE_MODERATION_HISTORY_TTL_SECONDS`, 180 s | `moderation-history` | none | planned: in code on the branch, not merged |
+| Moderation flags | `comment:<env>:<project_id>:moderation-flags:<question_hmac>:v1` | The flag list | 30 s | `COMMENT_CACHE_MODERATION_FLAGS_TTL_SECONDS`, 30 s | `moderation-flags` | A new flag | planned: in code on the branch, not merged |
+| Target closure | `comment:<env>:<project_id>:target-closure:<question_hmac>:v1` | Read by every composer of a target | 180 s | `COMMENT_CACHE_TARGET_CLOSURE_TTL_SECONDS`, 180 s | `target-closure` | none | planned: in code on the branch, not merged |
+| Moderator roster behind `author_scope=non_moderators` | `comment:<env>:<project_id>:moderator-roster:<question_hmac>:v1` | Read by each filtered queue read | 300 s | `COMMENT_CACHE_MODERATOR_ROSTER_TTL_SECONDS`, 300 s | `moderator-roster` | none | planned: in code on the branch, not merged |
+| `GET /moderation/settings` | `comment:<env>:<project_id>:project-settings:<question_hmac>:v1` | Project comment settings for display; the publication decision of a write and the answer of a `PATCH` read PostgreSQL | 180 s | `COMMENT_CACHE_PROJECT_SETTINGS_TTL_SECONDS`, 180 s | `project-settings` | none | planned: in code on the branch, not merged |
 
 Tag key template: `comment:<env>:<project_id>:cache-tag:<kind>:<tag_id>:v1`, TTL `CACHE_TAGS_TAG_TTL_SECONDS`, 600 s.
 
