@@ -7,13 +7,19 @@ service.
 
 ## Availability contract (both lanes)
 
-Redis is an optimization. It becomes an availability dependency only if a service is written so that it is. Every
-design that adds Redis answers one question before it ships: what does this path do when Redis is slow, flapping,
-or gone?
+Decide how each Redis use behaves when Redis is slow, flapping, or gone.
 
-- **A cache read or write error never fails the request.** The path falls through to the source of truth. This is
-  also a contract obligation: `alaa-services-contract` `references/22-failure-load-and-deprecation-contract.md`
-  requires that a dependency marked `required: false` in `/api/ready` not fail a product request.
+- **Treat a Redis cache read error as an ordinary miss.** Load from Postgres through the normal miss path under the
+  existing request and database budgets. A failed cache fill returns the origin result. Cache loss alone never
+  returns `503` or changes the origin's normal status or response.
+- **Keep optional cache loss from blocking the request before the lookup.** Trace boot, middleware, readiness,
+  maintenance checks and throttling. Inspect their effective stores, including framework defaults. Keep a
+  cache-only probe optional under the `/api/ready` contract in `alaa-services-contract`
+  `references/22-failure-load-and-deprecation-contract.md`.
+- **Give authoritative controls explicit store bindings and outage policies.** Keep maintenance state and security
+  or correctness controls (such as OTP, sessions, protective throttles and locks) independent of the optional
+  cache store. Apply each control's own policy on state or store failure. An explicit maintenance state still
+  triggers maintenance. Route controls that must deny when they cannot decide to `/alaa-security-review`.
 - **Redis calls are bounded so a sick Redis leaves time for Postgres.** A cache read has its own fixed bound, and a
   failure starts a pause in which the process skips the cache. The values are `/alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*; `51-redis-golang.md` and
@@ -323,9 +329,12 @@ claims need proving.
    `30-concurrency-projections-and-pooling.md`.
 7. For Redis: key formats, TTLs, the tags of each entry, the write paths that flush them, the changes that wait for
    the TTL, the proof listed in *Cache tags*, the lock and limiter behaviour when Redis is down, and the signals emitted.
-8. Verification actually run: `EXPLAIN (ANALYZE, BUFFERS)` for the queries, and the service serving correctly with
-   Redis stopped and then restarted. An untested fallback is a rumour, so this one is proven against a real Redis,
-   not a fake.
+8. Verification actually run: `EXPLAIN (ANALYZE, BUFFERS)` for the queries. For cache degradation, interrupt the
+   real cache Redis connection with Postgres and required control stores healthy. Start the service and send requests
+   through its normal middleware. Verify readiness stays serving, a cache error returns the normal Postgres response,
+   and a cache-fill error preserves that response. Restore Redis and verify caching resumes.
+9. Exercise deliberate maintenance and each affected authoritative control's own store failure independently.
+   Verify the configured response and that a failed control permits no protected effect when its policy requires denial.
 
 ## Review signatures
 
