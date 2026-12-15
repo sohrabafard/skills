@@ -138,13 +138,15 @@ the gateway and of deploy checks rules 4 to 7, also with a test.
    that is still inside its budget (owner, 2026-12-15). For each route the path is the body wait, plus the bound of the
    authorization check (connect and server timeout of the authorization hop), plus the route budget. The body wait is the
    body-wait limit on a `POST` whose body the authorization sidecar inspects, and 0 on every other route. It is its own
-   limit, never `timeout server`: 30 s (owner, 2026-12-15). With the owner's values: max(30 + 10 + 100, 0 + 10 + 135) =
-   145 s, set as 150 s. The termination grace period of the gateway is above the hard stop plus the `preStop` sleep: 170 s.
-   HAProxy waits for that body before the authorization check, and `timeout http-request` bounds only the headers (gateway
-   `charts/gateway/templates/configmap.yaml`, `http-request wait-for-body`, and
-   `docs/errors-events-observability/70-body-inspection-memory.md`, read at `9c836a0` on 2026-12-15).
+   limit, never `timeout server`: 30 s (owner, 2026-12-15), gateway `authzSidecar.bodyInspection.waitSeconds`, at most
+   `timeoutServerSeconds`. The longest path L uses the maximum of the authorization bound: max(30 + 10 + 100, 0 + 10 + 135)
+   = 145 s. The hard stop is ceil10(L + 5) = 150 s, and the termination grace period is the `preStop` sleep + the hard stop
+   + 5 s = 15 + 150 + 5 = 170 s. HAProxy waits for that body before the authorization check, and `timeout http-request`
+   bounds only the headers (gateway `charts/gateway/templates/configmap.yaml`, `http-request wait-for-body`, and
+   `docs/errors-events-observability/70-body-inspection-memory.md`). The gateway render checks this rule as invariant I8
+   (`charts/gateway/templates/_routeset.tpl`), read at gateway `main` `eeb91b1` on 2026-12-15.
 7. `PUBLIC_ROUTE_TIMEOUT` in deploy is at least the gateway hard stop of rule 6, because the router in front of the gateway
-   waits for the body, the authorization check and the backend leg together: at least 150 s.
+   waits for the body, the authorization check and the backend leg together. Deploy derives it as the hard stop: 150 s.
 
 Rule 1 covers one ordinary Redis command, one cache read and one flush. A request that runs more of them against a silent Redis
 can end at its deadline.
