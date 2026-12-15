@@ -1,0 +1,28 @@
+Creating deliverables | Make small edits to existing files | luna low | luna medium | luna high
+Creating deliverables | Create slides or spreadsheets | luna high | sol62 high | astra63 high
+Creating deliverables | Adapt existing content | terra61 medium | sol62 medium | sol62 high | ALT terra61 medium
+Creating deliverables | Create a coordinated set of files from input data | terra61 high | sol62 high | astra63 high
+Creating deliverables | Turn source material into a final output | sol62 medium | sol62 high | astra63 high
+Creating deliverables | Create a high-quality, complex deliverable | sol62 high | astra63 high | astra63 xhigh
+Creating deliverables | Other | terra61 medium | sol62 medium | astra63 medium
+Software engineering | Fix a well-scoped bug | luna low | terra61 low | sol62 low
+Software engineering | Update or debug existing software | terra61 medium | sol62 medium | astra63 xhigh
+Software engineering | Build application features | sol62 low | sol62 medium | astra63 xhigh
+Software engineering | Migrate an app or service | sol62 medium | sol62 high | astra63 xhigh
+Software engineering | Build polished applications | sol62 medium | astra63 medium | astra63 xhigh
+Software engineering | Other | sol62 low | sol62 medium | astra63 xhigh
+3D and design | Design a page or interface | astra63 medium | astra63 high | astra63 xhigh
+3D and design | Create editable 3D models | sol62 high | astra63 medium | astra63 xhigh
+3D and design | Animate a 3D model | astra63 medium | astra63 xhigh | astra63 max
+3D and design | Build interactive 3D experiences | sol62 xhigh | astra63 high | astra63 xhigh
+3D and design | Other | sol62 medium | sol62 high | astra63 xhigh
+Research & analysis | Analyze data and solve problems | sol62 medium | sol62 high | astra63 xhigh
+Research & analysis | Organize information and prioritize work | luna medium | terra61 medium | terra61 high
+Research & analysis | Search documents, messages, and emails | luna medium | luna high | luna xhigh
+Research & analysis | Research decisions and verify facts | sol62 medium | sol62 high | astra63 xhigh
+Research & analysis | Other | terra61 medium | sol62 medium | sol62 xhigh
+Computer use | Find visible controls in an app | terra61 low | terra61 medium | sol62 high
+Computer use | Update specified records in an app | terra61 low | terra61 medium | sol62 high
+Computer use | Test an app or website | terra61 medium | terra61 high | sol62 high
+Computer use | Other | terra61 low | terra61 medium | sol62 high
+categories 5 rows 27 cells 81 alternatives 1
