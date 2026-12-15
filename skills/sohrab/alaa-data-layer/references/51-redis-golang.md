@@ -47,7 +47,8 @@ who implements it. The kit facts in this section were read from `alaa-go-chi` v1
   the failure table and the way to recognize a commit whose outcome is unknown. Set `TagsConfig.ReadBudget` to the cache
   wait and `TagsConfig.FailureBackoff` to the cache pause of `/alaa-services-contract`
   `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*, each from env. `ReadBudget` bounds
-  the wait for Redis before the load and again at the store.
+  the wait for Redis before the load and again at the store. In v1.33.2 it does not bound `Flush`, which tries each chunk of
+  1000 keys three times. Give the flush context a timeout of the flush attempts times the cache wait.
 - **`rediskit` before v1.33.0:** it has no tags. Adopt them with a kit upgrade through `/alaa-go-chi-development`. Until
   then, keep the current invalidation and add no cached answer that a write must drop before its TTL. Never register a key
   for each user or role in `rediskit.Invalidator`: its keys are a finite set fixed at boot, and they never expire.
