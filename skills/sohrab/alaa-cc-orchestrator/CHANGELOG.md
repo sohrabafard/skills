@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.4.0 - 2026-12-15
+
+- No equivalent here for the Codex pack's 8.4.0. That change follows the release of `gpt-6.3-astra`: a new exceptional model, `gpt-6.2-astra` moved to history, and source dates. The Claude model set is unchanged: the models overview of 2026-12-15 lists no model newer than Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2, and Claude Code still defaults each of them to `medium`. The fit table, the dispatch controls and every agent definition of this pack are unchanged; the version follows the pair.
+- `alaa-prompting-guide references/41-claude-code-runtime-features.md` corrected seven Claude Code statements on 2026-12-15: the effort of a subagent with no effort control, the advisor exit cases, the model of `Explore`, the concurrent-subagent default, the effort that `/effort ultracode` leaves in place, and the permission mode of workflow subagents. This pack restates none of them, so no rule here changed. `SKILL.md` *Dispatch controls* already requires `model` and `effort` on every dispatch, which removes each inherited case.
+
 ## 8.3.1 - 2026-12-15
 
 - Laravel lane binding: the conditional load for a RabbitMQ queue job names two driver skills, `/alaa-laravel-job-rabbitmq` and `/alaa-laravel-rabbitmq-ext-amqp`, and the lane loads the one that owns the RabbitMQ driver package the repository requires. Reason: the pack gained `alaa-laravel-rabbitmq-ext-amqp` for `iamfarhad/laravel-rabbitmq` on 2026-12-15, and the two drivers share no config key semantics. Changed files: `assets/profile-wrappers.json`, the rendered `alaa-implementer-laravel` definition and `assets/manifest.json`. An installed copy of that definition keeps the old binding until it is installed again. The Codex pack carries the same sentence in its 8.3.1.
