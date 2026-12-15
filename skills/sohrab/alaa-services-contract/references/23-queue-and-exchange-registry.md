@@ -376,7 +376,7 @@ service built on the `alaa-go-chi` kit and is its intended successor once the ki
 
 - `/alaa-async-messaging` — prefetch, acknowledgement, publisher
   confirms, quorum-queue policy, and DLQ replay for any queue in this table.
-- `/alaa-laravel-job-rabbitmq` — Laravel producer and consumer
-  wiring for the Laravel services above.
+- `/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp`, by the driver package a service
+  requires — Laravel producer and consumer wiring for the Laravel services above.
 - `/alaa-golang` — Go producer message structs and their snake_case tags.
 - `/alaa-prompting-guide` — every model and effort question.

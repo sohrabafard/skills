@@ -77,7 +77,7 @@ When a rule here and a rule in the owning skill disagree, **the owning skill win
 | Class shape, naming, types, method and class size, SOLID, pattern selection, the repository-first persistence rule, PATCH absent-versus-null semantics | `/alaa-php-clean-code` |
 | Cache key design, TTL, invalidation strategy, stampede control, Redis-down cache behaviour, schema, indexes, isolation, lock and pool mechanics | `/alaa-data-layer` |
 | The repository-pattern completeness gate that precedes any caching | `alaa-data-layer references/50-redis-laravel-octane.md`, "Step 0" |
-| Broker topology, prefetch, acknowledgement, consumer concurrency, retry and DLQ mechanics, event delivery semantics | `/alaa-async-messaging`; RabbitMQ transport `/alaa-laravel-job-rabbitmq` |
+| Broker topology, prefetch, acknowledgement, consumer concurrency, retry and DLQ mechanics, event delivery semantics | `/alaa-async-messaging`; RabbitMQ driver `/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp`, by the installed package |
 | Complexity budgets, the real bound on a growing input, structure choice, the whole N+1 family | `/alaa-algorithms-data-structures` |
 | Whether a list route paginates, its ordering tuple, its index, and the cursor's shape | `/alaa-keyset-pagination` |
 | Tenant derivation, JWT verification, header sanitisation, who may assert a trusted header | `/alaa-trust-gateway-auth`; object-level relationship authorization `/openfga` |

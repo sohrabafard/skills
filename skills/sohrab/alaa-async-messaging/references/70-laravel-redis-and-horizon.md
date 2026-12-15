@@ -3,8 +3,9 @@
 Read this when working on a Laravel service's queue plane, when choosing between a Redis-backed queue and
 RabbitMQ for a job, or when making a dispatch happen after a transaction commits. Driver mechanics — the
 `rabbitmq` connection block in `config/queue.php`, worker command flags, the `queue:work` versus
-`rabbitmq:consume` decision, and driver-level delivery limits — are `/alaa-laravel-job-rabbitmq`
-(`$alaa-laravel-job-rabbitmq`), and on conflict that skill decides them.
+`rabbitmq:consume` decision, and driver-level delivery limits — belong to the skill of the installed driver
+package, `/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp`, and on conflict that skill
+decides them.
 
 ## Horizon is a Redis tool, and it does not monitor RabbitMQ
 

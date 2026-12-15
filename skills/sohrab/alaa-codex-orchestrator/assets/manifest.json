@@ -1,6 +1,6 @@
 {
   "pack": "alaa-codex-orchestrator",
-  "version": "8.3.0",
+  "version": "8.3.1",
   "managed_agents": [
     {
       "name": "alaa-accessibility-reviewer",
@@ -70,7 +70,7 @@
     {
       "name": "alaa-implementer-laravel",
       "file": "agents/alaa-implementer-laravel.toml",
-      "sha256": "92eabf1f90f838505e80af15ba2dba456576395308b667621625d6c80792a461"
+      "sha256": "83281a8cff697fae06d56ae6d77c7400e5cabc21561479462bcc312e806c93ec"
     },
     {
       "name": "alaa-implementer",

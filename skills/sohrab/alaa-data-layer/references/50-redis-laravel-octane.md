@@ -249,6 +249,6 @@ stop-Redis result is level 6 and is produced against a real Redis, stopped and r
 - `/alaa-laravel-architecture` — repository interfaces, binding, layering.
 - `/alaa-php-clean-code` — decorator pattern, repository policy, Octane-safe code shape.
 - `/alaa-octane-performance` — worker lifecycle, connection ceiling, memory behaviour.
-- `/alaa-async-messaging`, `/alaa-laravel-job-rabbitmq` —
+- `/alaa-async-messaging`, `/alaa-laravel-job-rabbitmq`, `/alaa-laravel-rabbitmq-ext-amqp` —
   queues, Horizon boundaries, job middleware.
 - `/alaa-security-review` — cached data crossing a tenant or trust boundary.

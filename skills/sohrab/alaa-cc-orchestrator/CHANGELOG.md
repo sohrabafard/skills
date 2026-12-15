@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.3.1 - 2026-12-15
+
+- Laravel lane binding: the conditional load for a RabbitMQ queue job names two driver skills, `/alaa-laravel-job-rabbitmq` and `/alaa-laravel-rabbitmq-ext-amqp`, and the lane loads the one that owns the RabbitMQ driver package the repository requires. Reason: the pack gained `alaa-laravel-rabbitmq-ext-amqp` for `iamfarhad/laravel-rabbitmq` on 2026-12-15, and the two drivers share no config key semantics. Changed files: `assets/profile-wrappers.json`, the rendered `alaa-implementer-laravel` definition and `assets/manifest.json`. An installed copy of that definition keeps the old binding until it is installed again. The Codex pack carries the same sentence in its 8.3.1.
+
 ## 8.3.0 - 2026-11-18
 
 - No equivalent here for the Codex pack's 8.3.0. That change follows the GPT-6.2 model generation and the refreshed OpenAI selector: new Codex model IDs, the *Bounded local decisions* row on Terra, the `high` start of a research lane that verifies facts, and the ban on a lane at `ultra`. The Claude model set and its official effort guidance did not change, and this runtime has no `ultra` effort. The fit table, the dispatch controls and every agent definition of this pack are unchanged; the version moves so that the pair stays aligned.

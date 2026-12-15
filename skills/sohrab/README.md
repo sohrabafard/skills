@@ -52,7 +52,7 @@ For the standard Vue 3 + Quasar + Vite app family, start with `alaa-frontend-dev
 
 ### 4. PHP / Laravel coding baseline
 
-For PHP / Laravel work, the default coding baseline is `alaa-php-clean-code`. Use it together with the smallest relevant companion skills: `alaa-laravel-architecture`, `alaa-data-layer`, `alaa-async-messaging`, `alaa-laravel-job-rabbitmq`, `alaa-octane-performance`, `alaa-security-review`, `alaa-observability-soc`, `alaa-cicd-laravel-postgres`, `alaa-repo-docs`, `alaa-mongodb-patterns`, `alaa-trust-gateway-auth`, `alaa-workflow`.
+For PHP / Laravel work, the default coding baseline is `alaa-php-clean-code`. Use it together with the smallest relevant companion skills: `alaa-laravel-architecture`, `alaa-data-layer`, `alaa-async-messaging`, `alaa-laravel-job-rabbitmq`, `alaa-laravel-rabbitmq-ext-amqp`, `alaa-octane-performance`, `alaa-security-review`, `alaa-observability-soc`, `alaa-cicd-laravel-postgres`, `alaa-repo-docs`, `alaa-mongodb-patterns`, `alaa-trust-gateway-auth`, `alaa-workflow`.
 
 ## Before assuming a service already conforms
 
@@ -144,6 +144,7 @@ Every folder in this directory appears exactly once between the markers below, a
 - `alaa-laravel-architecture` — the Laravel layer map and legal call graph for Ala services (Controller → Service → Repository → DB): where the cache seam, error envelope, and domain events are produced, and a gate for layer violations and public-id leaks.
 - `alaa-octane-performance` — Octane runtime safety and hot-path performance for Laravel services with long-lived workers: what must never survive between requests, the reset mechanism, worker lifecycle, and the leak regression test.
 - `alaa-laravel-job-rabbitmq` — Laravel queued jobs on RabbitMQ through `vladimir-yuldashev/laravel-queue-rabbitmq`: the `queue:work` versus `rabbitmq:consume` decision, ack/nack policy, delivery limits and the crash-loop hazard, and eight named failure classes.
+- `alaa-laravel-rabbitmq-ext-amqp` — driver mechanics for `iamfarhad/laravel-rabbitmq`, the native `ext-amqp` RabbitMQ queue driver for Laravel: `ext-amqp` in the image, connection keys and `RABBITMQ_*` variables, poll versus consume worker mode, exchange binding, publisher confirms, failure ownership, settlement failures, the connection pool, and what each release up to 1.5.0 fixed.
 - `alaa-laravel-public-api-contract-pack` — builds and audits a Laravel service's public API contract pack from executable repository truth: route inventory, versioning, per-route retry semantics, OpenAPI/Postman/SDK docs, and a gate that blocks an unresolved deprecation date.
 - `alaa-upgrade-all-packages` — the upgrade of every direct dependency (Composer, npm, pnpm, Yarn, Go modules) and of the runtime platform and container files of a repository to the latest stable, mutually compatible releases: version-gap inventory, official upgrade guides for major moves, one plan, one final gate run and batch repair.
 - `alaa-cicd-laravel-postgres` — release gates for Laravel services on Postgres: which checks are gates versus advisory, the migration up-down-up reversibility gate, per-worker test-database isolation, and Postgres production-version parity.

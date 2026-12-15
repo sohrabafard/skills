@@ -152,7 +152,8 @@ Write cross-skill calls once as `/name`, per the pack's `AGENTS.md`. These skill
 - **`alaa-docker-production`**, **`alaa-k8s-helm`**, **`alaa-haproxy`**, and **`alaa-gitlab-ci-cd`** own
   the mechanics of containers, clusters and charts, proxies, and pipelines; **`caas-arvan-kuber`** owns Arvan
   CaaS platform facts. This skill keeps the Ala fleet policy.
-- **`alaa-async-messaging`** and **`alaa-laravel-job-rabbitmq`** own broker prefetch, acknowledgement
+- **`alaa-async-messaging`** and the Laravel driver skills **`alaa-laravel-job-rabbitmq`** and
+  **`alaa-laravel-rabbitmq-ext-amqp`** own broker prefetch, acknowledgement
   mechanics, DLQ handling, and consumer tuning. This skill keeps the exchange, queues, routing keys, and
   envelope.
 - **`alaa-data-layer`** owns pool mechanics inside a driver and persistence invariants. This skill keeps the

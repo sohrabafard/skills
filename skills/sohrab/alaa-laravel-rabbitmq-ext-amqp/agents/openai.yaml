@@ -1,0 +1,8 @@
+interface:
+  display_name: "Alaa Laravel Rabbitmq Ext Amqp"
+  short_description: "iamfarhad/laravel-rabbitmq driver: config, workers, failures"
+  default_prompt: "Use $alaa-laravel-rabbitmq-ext-amqp for a Laravel service on the iamfarhad/laravel-rabbitmq driver. Confirm the locked version first, follow its hard constraints and route through its router table."
+  brand_color: "#B5451B"
+
+policy:
+  allow_implicit_invocation: true

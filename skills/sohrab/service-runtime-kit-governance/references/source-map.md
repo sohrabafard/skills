@@ -20,7 +20,7 @@ Use this map when runtime-kit behavior, generated Docker runtime files, Compose/
    - Laravel deployment docs: https://laravel.com/docs/13.x/deployment
 4. Companion skills:
    - `/alaa-docker-production` for image and runtime hardening.
-   - `/alaa-laravel-job-rabbitmq` for Laravel RabbitMQ worker behavior.
+   - `/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp`, by the installed driver package, for Laravel RabbitMQ worker behavior.
    - `/alaa-data-layer` for Postgres, PgBouncer, Redis, and data-layer runtime implications.
 5. Community posts and StackOverflow answers:
    - Troubleshooting only. Verify any Compose, Swarm, network, volume, or health-check claim against official docs and generated output.

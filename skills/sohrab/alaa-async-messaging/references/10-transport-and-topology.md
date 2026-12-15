@@ -58,7 +58,8 @@ queue on a failed node loses its unreplicated messages, and that loss is invisib
 consumer.
 
 **A quorum queue has an explicit effective delivery-limit policy when provisioned.** Use broker policy
-where the driver cannot emit the argument; `/alaa-laravel-job-rabbitmq` owns its driver mechanics. The
+where the driver cannot emit the argument; the skill of the installed Laravel driver package,
+`/alaa-laravel-job-rabbitmq` or `/alaa-laravel-rabbitmq-ext-amqp`, states what that driver can emit. The
 value is `alaa-services-contract`'s. This bounds only the counted failure paths in
 `40-dead-letter-and-replay.md`; non-counting returns still require a bounded application path.
 
