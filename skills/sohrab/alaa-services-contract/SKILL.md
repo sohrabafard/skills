@@ -45,6 +45,7 @@ judgment cannot be debugged. Exact detail lives in `references/`; this file rout
   names its formula. The render or deploy refuses an explicit value that disagrees with the formula. For the gateway
   and request-wait inputs, derived values and formulas, read *The waits inside one request* in
   `references/22-failure-load-and-deprecation-contract.md`.
+- Before you declare, add or review a kit or package setting that an operator may tune, read [Deploy-time environment contract](references/15-deployment-and-runtime-contract.md#deploy-time-environment-contract).
 - Logs, traces, metrics, and exception evidence are part of done for every long-lived Ala service.
 - Keep reference paths relative to this skill folder and repository paths repo-relative, so the skill works
   on any machine.

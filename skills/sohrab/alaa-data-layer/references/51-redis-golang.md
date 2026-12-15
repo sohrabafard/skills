@@ -46,7 +46,8 @@ who implements it. The kit facts in this section were read from `alaa-go-chi` v1
   `alaa-go-chi: docs/rediskit.md`, section *Cache tags*, at the version that `go.mod` pins. It owns the API, the limits,
   the failure table and the way to recognize a commit whose outcome is unknown. Set `TagsConfig.ReadBudget` to the cache
   wait and `TagsConfig.FailureBackoff` to the cache pause of `/alaa-services-contract`
-  `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*, each from env. `ReadBudget` bounds
+  `references/22-failure-load-and-deprecation-contract.md`, *The waits inside one request*, each from env. Declare each env
+  as a release input under that skill's `references/15-deployment-and-runtime-contract.md`, *Deploy-time environment contract*. `ReadBudget` bounds
   the wait for Redis before the load and again at the store. In v1.33.2 it does not bound `Flush`, which tries each chunk of
   1000 keys three times. Give the flush context a timeout of the flush attempts times the cache wait.
 - **`rediskit` before v1.33.0:** it has no tags. Adopt them with a kit upgrade through `/alaa-go-chi-development`. Until

@@ -57,6 +57,8 @@ for the repository policy and the decorator pattern. Add caching afterwards.
   The values are the contract file's, *The waits inside one request*. A connection that serves the cache takes the cache wait as
   its `read_timeout`, and every other connection takes the wait of one Redis command. `alaa/cache-tags-laravel` accepts the
   cache wait from v0.3.0 (`CACHE_TAGS_REDIS_READ_TIMEOUT_SECONDS`, at most 10 s), so require `^0.3`.
+- Declare each tunable Redis or `CACHE_TAGS_*` env as a release input under `alaa-services-contract`
+  `references/15-deployment-and-runtime-contract.md`, *Deploy-time environment contract*.
 - Use **separate Redis connections**, and separate logical databases or instances, for cache, sessions, queues, and
   locks. Reason: a `FLUSHDB` or an eviction storm on one concern must not destroy the others.
 - Set `prefix` per application and environment. An unprefixed keyspace shared between services produces
