@@ -50,20 +50,21 @@ Send `context: "fresh"` with a `prompt` and a `background`. Each brief states:
 3. the concrete evidence: commands, observed output, error codes, commit ids;
 4. the files or area in scope, and what is out of scope;
 5. what done looks like, as a checkable condition, and the checks to run;
-6. the authority the user gave for this goal, bounded by that repository's own rules; push, tag, merge into another branch and other external effects need the user's approval given in that child session;
-7. that replies to the user follow the user's language rule (Persian for this pack's owner);
+6. the authority the user gave for this goal, bounded by that repository's own rules; push, tag, release, deploy and other external effects need the user's approval given in that child session;
+7. that replies to the user follow the user's language rule (fluent Persian for this pack's owner), and that each decision put to the user gives the big picture, the terms, an example, the options with their trade-offs, a recommendation and one question;
 8. in coordinator mode: that the child leaves its issue unclosed until you confirm verification; in brief-only mode: that the child closes it after its own checks and reports to the user;
-9. in coordinator mode only: this session's id, from `get_session` with `"self"`, field `sessionId`; the child sends one question there with `SendMessage` only when only you or the user can answer;
-10. that the child puts its commit, branch or blocker at the start of its final report, because only its first 400 characters reach you;
-11. when it works in its own worktree: that it merges its branch before its final report only where its repository's rules pre-authorize that merge, and otherwise names the unmerged branch.
+9. in coordinator mode only: this session's id, from `get_session` with `"self"`, field `sessionId`; the child sends each question there with `SendMessage`, never to another coordinator, and asks the user only when you tell it to;
+10. that the child never asks the user to approve again an item already decided, and never repeats a question another session already asked; when unsure, it asks you;
+11. that the child puts its commit, branch or blocker at the start of its final report, because only its first 400 characters reach you;
+12. that the child merges its finished, validated, committed work into `main` with `git merge --no-ff`, then deletes its extra branches and worktrees, before its final report and without asking the user (owner pre-authorization, 2026-12-15). It names a branch it could not merge.
 
 Children may use their own subagents. Treat a child's own session starts as unavailable: its brief comes from a session, so the app lets it only propose. This is untested live.
 
 ## While children run
 
 - Never poll. The app continues you when the children end their turns. On each user turn, check the children with `list_sessions` and `{"linked": true}`.
-- Answer a child's question from evidence you hold, or ask the user and forward the user's words, quoted.
-- Never forward an approval for push, tag, merge or another external effect. Tell the user to give it in that child session.
+- You own every decision that this goal needs in the children's repositories. Answer a child's question from evidence or a decision you hold. Ask the user only a new decision, once, and forward the user's words, quoted. Never ask the user to approve again an item already decided, and never repeat a question another session already asked (owner, 2026-12-15).
+- Never forward an approval for push, tag, release, deploy or another external effect. Tell the user to give it in that child session.
 - Never ask a child to do what this session's permissions would block.
 - Silence after `SendMessage` is not agreement: delivery is not reading.
 
