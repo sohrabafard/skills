@@ -55,8 +55,8 @@ for the repository policy and the decorator pattern. Add caching afterwards.
   connection from its `docs/readme/10-install-and-configure.md`, never from this list.
 - Set explicit `timeout` (connect) and `read_timeout`; the driver defaults are far longer than any request budget.
   The values are the contract file's, *The waits inside one request*. A connection that serves the cache takes the cache wait as
-  its `read_timeout`, and every other connection takes the wait of one Redis command. Until a release of
-  `alaa/cache-tags-laravel` accepts the cache wait, set the 1 second maximum that v0.2.0 allows.
+  its `read_timeout`, and every other connection takes the wait of one Redis command. `alaa/cache-tags-laravel` accepts the
+  cache wait from v0.3.0 (`CACHE_TAGS_REDIS_READ_TIMEOUT_SECONDS`, at most 10 s), so require `^0.3`.
 - Use **separate Redis connections**, and separate logical databases or instances, for cache, sessions, queues, and
   locks. Reason: a `FLUSHDB` or an eviction storm on one concern must not destroy the others.
 - Set `prefix` per application and environment. An unprefixed keyspace shared between services produces
@@ -86,7 +86,7 @@ around `PostgresCommentRepository`. The provider binds it in place of the inner 
 For an answer that a write can change, the decorator calls `CacheTags::remember` of the package `alaa/cache-tags-laravel`.
 The package implements the two operations of `40-redis-verification-and-anti-patterns.md`, section *Cache tags*, so a
 service writes no tag code. When the service does not have the package, propose the dependency and never write a substitute.
-The statements about it in this file were read at v0.2.0 on 2026-12-15. Its documents own the API:
+The statements about it in this file were read at v0.3.0 on 2026-12-15. Its documents own the API:
 
 | You are about to | Read in the package, under `vendor/alaa/cache-tags-laravel/` |
 |---|---|
@@ -144,25 +144,22 @@ Unlike the Go lane, a Laravel service may use Redis for processing primitives, u
 Invalidate precisely and on events; never flush globally. The policy is in
 `40-redis-verification-and-anti-patterns.md`; the Laravel mechanics are:
 
-- **The service raises one plain domain event inside the write transaction,** which it opens with `DB::transaction`, for
-  each write that flushes a cached answer. Raise it explicitly: a query-builder `update()` or `delete()` fires no Eloquent
-  model event.
+- **The service raises one plain domain event for each write that flushes a cached answer,** at the moment and without the
+  delay that `/alaa-laravel-architecture` `references/30-events-and-outbox-seam.md` *The exception* states. Raise it
+  explicitly: a query-builder `update()` or `delete()` fires no Eloquent model event.
 - **One synchronous listener maps the event to tags and calls `CacheTags::flushAfterCommit`.** For each connection, the
   package collects all calls of one transaction into one Redis delete. It flushes after the commit, and also when the
   outcome of the commit is unknown. A rollback flushes nothing. This satisfies *Invalidation flow* of
   `40-redis-verification-and-anti-patterns.md`, although the call itself runs while the transaction is open.
-- **Never delay that event or that listener:** no `ShouldDispatchAfterCommit`, no `ShouldHandleEventsAfterCommit` and no
-  queue. Reason: Laravel drops a delayed event when the commit throws, and a commit that did land then flushes nothing.
-  `/alaa-laravel-architecture` `references/30-events-and-outbox-seam.md` states this exception to its ordering rule.
 - **Add no `catch` around the call.** A Redis failure never throws: the package retries, logs it and leaves the write
   committed. An invalid tag or project throws before the commit on purpose, so that the write fails.
 - **To repeat a failed flush, bind one `FlushFailureHandler` that queues a job** (package v0.2.0 or later). It receives the
-  tag keys after both attempts of the package failed. Dispatch the job with `beforeCommit()`, because the handler can run
+  tag keys after all three attempts of the package failed (`CacheTags::FLUSH_ATTEMPTS`). Dispatch the job with `beforeCommit()`, because the handler can run
   while Laravel ends a commit, and a job that waits for a commit can then be lost. The job passes the keys unchanged to
   `CacheTags::flushKeys`, releases itself on `false`, and ends after the longest `maxTtl` of the service, because no old
   answer lives longer. Without a handler, only the TTL bounds the old answer.
-- **After a Redis failure, the worker pauses:** five seconds, fixed in v0.2.0. The contract value needs a later release.
-  Its reads skip Redis, and a flush after a commit goes straight to the handler. Without a handler, that flush still
+- **After a Redis failure, the worker pauses** for `CACHE_TAGS_PAUSE_SECONDS`: set it to the cache pause of the contract
+  file. The package refuses a pause below three times the `timeout` or `read_timeout` of its connection. Its reads skip Redis, and a flush after a commit goes straight to the handler. Without a handler, that flush still
   tries Redis. The package logs nothing for a flush that the handler takes during the pause, so count the calls in the
   handler.
 - The package still has no durable delivery: a worker that ends between the commit and the handler loses the flush. The
