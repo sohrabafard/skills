@@ -408,14 +408,16 @@ special case into its own SDK, and each one is a second migration later.
 - **Earlier isolated RabbitMQ proof (2026-11-26).** The Auth handoff in Beads `alaa-ro1ky.3` records a
   passing RabbitMQ 4.3.6 run. It ran on a dedicated vhost with two dedicated principals, a topology the
   owner removed on 2026-12-15. It proves the vhost-independent checks only: the actual News publisher
-  routed to the live queue with a broker-validated identity, the internal OTP key returned `NO_ROUTE`,
-  a mismatched `user_id` was observed, and counted failures reached the expected DLQ. It proves nothing
-  about the normal vhost, the `news` and `auth_app` grants, or the combined `auth.commands` exchange.
+  delivered with a broker-validated identity, a mismatched `user_id` was observed, and counted failures
+  reached the expected DLQ. Its routing results, including `NO_ROUTE` for the internal OTP key, held only
+  on the removed topology. It proves nothing about the normal vhost, the `news` and `auth_app` grants, or the separate `auth.system_campaign.commands` exchange.
 - **News publisher configuration (2026-11-27).** News commit `98dc25e` accepts a dedicated vhost and
   explicit `/%2F`. Local tests verified URL validation and vhost resolution through the AMQP driver.
   Shared-vhost broker routing and consumer operation remain unverified.
 - **Shared deployment.** The registry records the intended topology on the normal vhost. The `news` and
-  `auth_app` grants, Auth topology and consumer job wiring, News runtime activation, and provider
+  `auth_app` grants, Auth topology (including the
+  `auth.system_campaign.commands` declaration and binding) and consumer job wiring, the News publish target
+  change to that exchange, News runtime activation, and provider
   delivery remain pending. No shared broker or delivery evidence exists.
 
 ### `comment`
