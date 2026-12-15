@@ -12,7 +12,7 @@ Use this file for current Sonnet prompting and API migration.
 ## Prompting
 
 - Everyday coding with bounded local decisions fits this model; the patch need not be settled in advance. For a task with coupled unresolved design, `references/90-model-selection.md` names the owner of allocation.
-- At `low`, state an observable done condition and the required checks, because early stops and skipped verification are documented risks.
+- At `low`, state an observable done condition and the required checks, because early stops and skipped verification are documented risks. At `low` and `medium` on agentic coding the model sometimes checks in before the work is done: try a higher effort first, or authorize it to continue (15 December 2026).
 - At `high` or `xhigh`, constrain the scope and stop after the requested outcome and checks. An extra feature or refactor is not completion.
 - Do not turn the removal of thinking reminders into a ban. The prompting page permits private reasoning before a strict JSON answer when it makes structured output more reliable. Keep the JSON schema, evaluate the change on that workload, and never ask for the private reasoning itself.
 - Set output length and visible progress separately from effort. Some progress narration moves into thinking, so when a person needs updates, ask for short status text at meaningful milestones. Hidden thinking does not meet a host's communication requirement.

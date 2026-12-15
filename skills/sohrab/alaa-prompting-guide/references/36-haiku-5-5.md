@@ -32,7 +32,7 @@ Prompting guidance (9 October 2026) by level:
 - `low`: short or simple work.
 - `medium`: most work, including agentic coding. The model can skip checks at this level, so keep the declared completion and evidence requirements and independent acceptance.
 - `high`: longer work, stricter instruction following, or knowledge tasks.
-- `xhigh` and `max`: only with a stated benefit over Sonnet. They can produce thinking with no visible reply.
+- `xhigh` and `max`: only with a stated benefit over Sonnet. At `xhigh` in a multi-turn chat the model can write its whole answer in its thinking and end the turn with no visible text: check each response for an empty reply (15 December 2026).
 
 No supported level is a role default; the orchestrator justifies the task choice.
 

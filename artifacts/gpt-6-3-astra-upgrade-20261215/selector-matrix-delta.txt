@@ -1,0 +1,9 @@
+Software engineering | Update or debug existing software | quality sol62 xhigh->astra xhigh
+Software engineering | Build application features | quality sol62 xhigh->astra xhigh
+Software engineering | Other | usage sol62 medium->sol62 low
+3D and design | Design a page or interface | usage sol62 medium->astra medium, balanced sol62 high->astra high, quality astra medium->astra xhigh
+3D and design | Animate a 3D model | usage sol62 high->astra medium, balanced sol62 xhigh->astra xhigh, quality astra xhigh->astra max
+3D and design | Build interactive 3D experiences | usage sol62 medium->sol62 xhigh, balanced sol62 high->astra high
+Research & analysis | Analyze data and solve problems | usage luna high->sol62 medium, balanced terra61 high->sol62 high, quality sol62 xhigh->astra xhigh
+Research & analysis | Research decisions and verify facts | quality sol62 xhigh->astra xhigh
+rows changed 8 cells changed (Astra 6.2->6.3 rename ignored) 15 unmatched 0

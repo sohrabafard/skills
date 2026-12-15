@@ -313,7 +313,7 @@ def task_allocation_failures(routing: str, controls: str) -> list[str]:
     for required in BOUNDED_REQUIREMENTS:
         if not contract_present(required, routing):
             errors.append(f"missing all-role bounded suitability: {required}")
-    if "exclude gpt-6-sol, gpt-6.1-sol and gpt-6-astra ordinarily even if available" not in routing:
+    if "exclude gpt-6-sol, gpt-6.1-sol, gpt-6-astra and gpt-6.2-astra ordinarily even if available" not in routing:
         errors.append("missing ordinary/historical Sol eligibility boundary")
     for required in ("Before every dispatch", "Explicitly supply BOTH model AND effort",
                      "effective configured pair matches", "or block", "affected lane",
