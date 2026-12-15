@@ -405,17 +405,18 @@ special case into its own SDK, and each one is a second migration later.
 
 #### Auth System Campaign ingress evidence
 
-- **Isolated RabbitMQ proof (2026-11-26).** The Auth handoff in Beads `alaa-ro1ky.3` records a passing
-  RabbitMQ 4.3.6 run against the [pinned candidate](23-queue-and-exchange-registry.md#auth-system-campaign-ingress).
-  The actual News publisher routed to the live queue with a broker-validated identity, and the Auth
-  application connector read the command. The internal OTP key returned `NO_ROUTE`, ACL denials and
-  a mismatched `user_id` were observed, and counted failures reached the expected DLQ.
-- **News publisher configuration (2026-11-27).** News commit `98dc25e` accepts both the dedicated
-  vhost and explicit `/%2F`. Local tests verified URL validation and vhost resolution through the AMQP
-  driver. Shared-root broker routing and consumer operation remain unverified.
-- **Shared deployment.** The registry records the intended topology. Shared provisioning, Auth topology
-  and consumer job wiring, News runtime activation, and provider delivery remain pending. The isolated
-  run supplies no shared broker or delivery evidence.
+- **Earlier isolated RabbitMQ proof (2026-11-26).** The Auth handoff in Beads `alaa-ro1ky.3` records a
+  passing RabbitMQ 4.3.6 run. It ran on a dedicated vhost with two dedicated principals, a topology the
+  owner removed on 2026-12-15. It proves the vhost-independent checks only: the actual News publisher
+  routed to the live queue with a broker-validated identity, the internal OTP key returned `NO_ROUTE`,
+  a mismatched `user_id` was observed, and counted failures reached the expected DLQ. It proves nothing
+  about the normal vhost, the `news` and `auth_app` grants, or the combined `auth.commands` exchange.
+- **News publisher configuration (2026-11-27).** News commit `98dc25e` accepts a dedicated vhost and
+  explicit `/%2F`. Local tests verified URL validation and vhost resolution through the AMQP driver.
+  Shared-vhost broker routing and consumer operation remain unverified.
+- **Shared deployment.** The registry records the intended topology on the normal vhost. The `news` and
+  `auth_app` grants, Auth topology and consumer job wiring, News runtime activation, and provider
+  delivery remain pending. No shared broker or delivery evidence exists.
 
 ### `comment`
 

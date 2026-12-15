@@ -84,7 +84,8 @@ using the supported connection URL or deployment inputs. Keep the default local 
 an operator chooses another one. Vhost placement does not add or change exchanges, queues, or
 bindings. Declare those only for registered traffic and keep the same names and ownership on
 either placement. When services share a vhost, grant each principal only the resources allowed
-by its service contract.
+by its service contract. No feature gets its own vhost or its own broker credentials: a feature uses
+its service's vhost and its service's one broker user.
 
 ## Naming grammar
 
@@ -189,10 +190,8 @@ Every row carries exactly one status, and each means one thing:
 | `notification.commands` | `notification` | command, direct | the fleet's only cross-service ingress into `notification` | every producer service | `notification`; `notif` when it takes over a family | `conforming` |
 | `notification.commands.dlx` | `notification` | command dead-letter, direct | dead-lettered commands from the queues below | broker on nack | operator replay | `conforming` |
 | `projector.commands` (+ `projector.commands.dlx`) | `entitlement-api` | command, direct | rule projection tasks, routing key `rule_projection.task.v1`; the name keeps the retired projector prefix and is **live**: the in-service `reflector` consumes it (owner decision D-AP-12, 2026-10-31) | `entitlement-api` projection relay | `entitlement-api` `reflector` role | `conforming` (`entitlement-api: internal/mq/projection.go`); its `brokerTopology` operator job declares the topology |
-| `auth.commands` | `auth` | command, direct | `auth`'s own SMS lane commands; routing key = lane queue name | `auth` SMS outbox relay (`sms:relay`) | `auth` lane workers | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); internal: `auth` sends and receives; deployment-job status is in the [Auth topology adoption snapshot](95-fleet-conformance.md) |
-| `auth.commands.dlx` | `auth` | command dead-letter, direct | dead-lettered SMS lane commands, routing key `<lane>.failed`; dead letters of the `sms` queue, routing key `sms.failed` | broker on nack, by policy | operator replay | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); the command owns declarations and policies and runs as the `brokerTopology` pre-deploy job (`auth: deploy/service.yaml`); deployment proof is in the [Auth topology adoption snapshot](95-fleet-conformance.md) |
-| `auth.commands` in `auth-system-campaign-ingress` | `auth` | command, direct, durable | System Campaign registration | News via `news_system_campaign_publisher` | Auth System Campaign consumer | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
-| `auth.commands.dlx` in `auth-system-campaign-ingress` | `auth` | command dead-letter, direct, durable | failed System Campaign registrations | broker by policy | operator inspection | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
+| `auth.commands` | `auth` | command, direct | `auth`'s own SMS lane commands, routing key = lane queue name; System Campaign registration, routing key `system_campaign.register.v1` | `auth` SMS outbox relay (`sms:relay`); News as `news`; by convention the campaign key only, because the grant is exchange-wide | `auth` lane workers; Auth System Campaign consumer | `conforming` in source for the SMS lanes (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); deployment-job status is in the [Auth topology adoption snapshot](95-fleet-conformance.md); the campaign key is `planned` for shared deployment, see [ingress contract](#auth-system-campaign-ingress) |
+| `auth.commands.dlx` | `auth` | command dead-letter, direct | dead-lettered SMS lane commands, routing key `<lane>.failed`; dead letters of the `sms` queue, routing key `sms.failed`; failed System Campaign registrations, routing key `system_campaign.register.v1.failed` | broker on nack, by policy | operator replay | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`, `<repo>/app/Console/Commands/BrokerTopologyCommand.php`); the command owns declarations and policies and runs as the `brokerTopology` pre-deploy job (`auth: deploy/service.yaml`); deployment proof is in the [Auth topology adoption snapshot](95-fleet-conformance.md) |
 | `comment.commands` | `comment` | command, direct | refresh the project moderator roster | Auth scheduler, routing key `moderator_roster.refresh.v1` | Comment scheduler | `conforming` in source (`comment-service: app/Services/Messaging/BrokerTopology.php`) |
 | `comment.commands.dlx` | `comment` | command dead-letter, direct | failed moderator roster refresh deliveries, routing key `moderator_roster.refresh.v1.failed` | broker from the roster refresh queue | operator inspection | `conforming` in source (`comment-service: app/Services/Messaging/BrokerTopology.php`) |
 | `<service>.commands` for `content`, `wa`, and other services without a registered ingress | each service | command, direct | inbound work another service requires this service to do | the requesting service | the owning service | `gap` — services with command ingress have individual entries above |
@@ -205,8 +204,8 @@ Retired names, removed from this registry 2026-11-01. Never recreate, bind or co
 
 One runtime broker user per service (owner decision D-AP-13, 2026-10-31): `entitlement-api` connects with one
 `RABBITMQ_URL` user for every role, and RabbitMQ TLS and credentials are the trust boundary. Registry rows
-do not require a per-role user or `user_id` identity check except for the dedicated principals and
-publisher identity check in [Auth System Campaign ingress](#auth-system-campaign-ingress). A service whose
+do not require a per-role user or `user_id` identity check except the publisher identity check in
+[Auth System Campaign ingress](#auth-system-campaign-ingress). A service whose
 runtime user only consumes adds one topology user for its topology job: `wa` runs as `wa`, which may
 only read its four fact queues, and declares through `wa_topology`, which holds the `policymaker` tag.
 Deploy owns the user table and each user's
@@ -231,8 +230,8 @@ configure, write and read patterns (`deploy: scripts/up-infra-local.sh`, `BROKER
 | `auth.jobs.sms_bulk` (+ `.dlq`) | `auth` | internal job | admin campaign batches of at most 100 recipients; `max-length` 100000 on the `.dlq` (owner decision 2026-10-21, F25) | `auth` through `auth.commands` | `auth` `worker-sms-bulk` | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`); deployment-job status: [Auth topology adoption](95-fleet-conformance.md) |
 | `auth.jobs.sms_control` (+ `.dlq`) | `auth` | internal job | campaign preparation, reconciliation lookups, delivery-status polls; `max-length` 100000 on the `.dlq` (owner decision 2026-10-21, F25) | `auth` through `auth.commands` | `auth` `worker-sms-control` | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`); deployment-job status: [Auth topology adoption](95-fleet-conformance.md) |
 | `auth.jobs.sms_bale` (+ `.dlq`) | `auth` | internal job | Bale Safir sends, a bulkhead apart from the Magfa lanes; lane policy `message-ttl` 900000 ms (owner decision 2026-10-21, F25), and `max-length` 100000 on the `.dlq` | `auth` through `auth.commands` | `auth` `worker-sms-bale` | `conforming` in source (`<repo>/app/Enums/SmsQueue.php`, `<repo>/app/Services/Messaging/BrokerTopology.php`); the command declares both policies; deployment-job status: [Auth topology adoption](95-fleet-conformance.md) |
-| `auth.command.system_campaign.register.v1` in `auth-system-campaign-ingress` | `auth` | command, durable quorum | sole explicit binding on `auth.commands`, routing key `system_campaign.register.v1` | News via `news_system_campaign_publisher` | Auth via `auth_system_campaign_consumer` | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
-| `auth.command.system_campaign.register.v1.dlq` in `auth-system-campaign-ingress` | `auth` | dead-letter, durable quorum | binding on `auth.commands.dlx`, routing key `system_campaign.register.v1.failed` | broker from the live queue | operator inspection | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
+| `auth.command.system_campaign.register.v1` | `auth` | command, durable quorum | sole binding for routing key `system_campaign.register.v1` on `auth.commands` | News as `news` | Auth as `auth_app` | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
+| `auth.command.system_campaign.register.v1.dlq` | `auth` | dead-letter, durable quorum | binding on `auth.commands.dlx`, routing key `system_campaign.register.v1.failed` | broker from the live queue | operator inspection | `planned` for shared deployment. See [ingress contract](#auth-system-campaign-ingress). |
 | `sms` (+ `.dlq`) | `auth` | internal job | `auth`'s default queue-driver queue; legacy Mediana jobs left from before the Magfa cutover each fail with `MEDIANA_DELIVERY_DISABLED`. `sms.dlq` binds `auth.commands.dlx` with routing key `sms.failed`; policy `max-length` 100000 on the `.dlq` (owner decision 2026-11-30) | `auth` `SyncLocationHierarchyFromCsvJob` | `auth` `worker-sms`; `sms.dlq` by operator replay | `accepted legacy naming` — see the exact pair and follow-up `alaa-vzkuf` below. No replacement is decided. Keep the existing publisher and worker scope. `<repo>/app/Services/Messaging/BrokerTopology.php` declares the sink |
 | `comment.jobs.outbox` | `comment` | internal job | `comment`'s own outbox relay job | `comment` | `comment` | `gap` — the queue is named `comment-events` today (`comment-service: config/events.php`, `EVENT_QUEUE`) |
 | `content.jobs.outbox` | `content` | internal job | `content`'s own outbox relay job | `content` | `content` | `gap` — the queue is named `content-events` today (`content: config/events.php`, `EVENT_QUEUE`) |
@@ -290,53 +289,42 @@ applies this table to the exact owner and the listed work and failure pair. The 
 
 ## Auth System Campaign ingress
 
-The dedicated vhost `auth-system-campaign-ingress` holds the two exchanges and two queues registered
-above. Keep both exchanges non-internal and all four objects non-auto-delete. Keep internal Auth SMS/OTP
-objects and other application topology outside this vhost. For the payload and admission scope, follow
-the [Auth notification contract](27-notification-service-contract.md#system-campaigns).
+The two exchanges and two queues registered above live on each service's normal operator-selected
+vhost (`RABBITMQ_VHOST`, local default `/`), as described in [Vhost placement](#vhost-placement).
+News and Auth connect to the same vhost. The ingress has no vhost of its own and no credentials of its
+own. Keep both exchanges non-internal and all four objects non-auto-delete. For the payload and
+admission scope, follow the [Auth notification contract](27-notification-service-contract.md#system-campaigns).
 
-| Principal | Configure regex | Write regex | Read regex |
-|---|---|---|---|
-| `news_system_campaign_publisher` | `^$` | `^auth\.commands$` | `^$` |
-| `auth_system_campaign_consumer` | `^$` | `^$` | `^auth\.command\.system_campaign\.register\.v1$` |
+News publishes as its normal principal `news`. Auth consumes as its normal principal `auth_app`. Deploy
+owns the user table and adds exactly these anchored grants to the existing ones. Anchor every regex,
+because an unanchored `auth.commands` also matches `auth.commands.dlx`:
 
-Both accounts are untagged and have grants only on this vhost. Deploy provisions the vhost and both
-accounts and verifies their complete vhost grants. Auth owns declaration and verification of the
-exchanges, queues, bindings and policies through its topology jobs. News uses its dedicated credential
-only for this publisher connection.
+| Principal | Addition to the write regex | Addition to the read regex |
+|---|---|---|
+| `news` | `^auth\.commands$` | none |
+| `auth_app` | none | `^auth\.command\.system_campaign\.register\.v1$` |
+
+Auth owns declaration and verification of the exchanges, queues, bindings and policies through its normal
+topology jobs, on the normal vhost. The same direct `auth.commands` exchange carries the campaign key and
+Auth's internal SMS lane keys. A direct exchange routes by the exact binding key, and the `news` write
+grant covers every routing key on the exchange, as the Auth scheduler already publishes to `comment.commands` (registry above).
+Verify that `system_campaign.register.v1` binds only to the campaign queue, and review the `news` grant
+before activation. An unbound key returns `NO_ROUTE`.
 
 News publishes with `mandatory` and requires a positive broker confirm and no return. News sets the
-AMQP `user_id` to `news_system_campaign_publisher`. Auth requires that broker-validated identity and
-checks the expected exchange and routing key before application admission. The direct exchange grant
-covers the exchange, so verify its sole explicit binding and both principals' complete vhost grants
-before use. An unbound key returns `NO_ROUTE`.
+AMQP `user_id` to its broker login, `news` by default. Auth admits a campaign only when the
+broker-validated `user_id` equals News's configured login and the exchange and routing key match the
+registered values. Auth checks this before application admission.
 
 Apply the `auth-system-campaign-ingress` policy to the live queue with `delivery-limit` 2,
 `overflow` `reject-publish`, and `dead-letter-exchange` and `dead-letter-routing-key` set to the
 registered DLX and its binding key above. Apply the
-`auth-system-campaign-ingress-dlq` policy to the DLQ with `max-length` 100000. Both policies match only
-their respective queue, apply to `quorum_queues`, and have priority 0.
+`auth-system-campaign-ingress-dlq` policy to the DLQ with `max-length` 100000. Anchor each policy pattern to the full queue name, `^auth\.command\.system_campaign\.register\.v1$` and
+`^auth\.command\.system_campaign\.register\.v1\.dlq$`, because an unanchored name also matches the DLQ and
+only one policy applies to a queue. Both policies
+apply to `quorum_queues` and have priority 0. The publisher stays a manual operator job.
 
-Source: Auth commit `5d8bd16574be8e0819ed5bdb1d408babd9d95747`,
-`<repo>/docs/contracts/auth/system-campaigns/broker-ingress.candidate.json`, SHA-256
-`4206af49c919f15b0b55e54e6f344de059c0a658b2ae23c9c7f2ce15b71aa588`.
-See the [isolated proof and shared status](95-fleet-conformance.md#auth-system-campaign-ingress-evidence).
-
-### Shared root vhost option
-
-Select the shared root vhost in the News publisher URL with a single trailing `/`. The registered
-dedicated topology above remains the baseline. Before using `/`, coordinate the shared topology and grants
-with Auth and Deploy. Declare the campaign queue, binding and dead-letter policy in the selected vhost.
-Point both publisher and consumer at that vhost.
-
-The same direct `auth.commands` exchange can route campaign and internal Auth commands with distinct
-binding keys. Verify that `system_campaign.register.v1` binds only to the campaign queue. A direct
-exchange routes by the exact binding key. Its write grant covers every routing key on that exchange.
-Review that grant and both principals' complete permissions before activation. Keep the broker-validated
-publisher identity check on campaign admission.
-
-See the [RabbitMQ direct exchange rules](https://www.rabbitmq.com/tutorials/amqp-concepts#direct-exchange)
-and [RabbitMQ access control](https://www.rabbitmq.com/docs/access-control#topic-authorisation).
+See the [shared status and earlier isolated proof](95-fleet-conformance.md#auth-system-campaign-ingress-evidence).
 
 ## The `auth` to `notification` command path
 
