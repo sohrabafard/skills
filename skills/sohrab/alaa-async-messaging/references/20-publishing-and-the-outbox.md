@@ -186,6 +186,14 @@ row, never from inside the request that created it.** The request commits the ro
 performs the send. A send issued inside the request makes the provider's availability the route's
 availability, and a provider timeout then leaves nobody able to say whether the send happened.
 
+**An HTTP request never publishes to RabbitMQ for best-effort work, such as a cache repair.** Do the work in the request
+with its own bounded wait, or accept its loss and log it. Reason: the wait of one publish cannot be bounded below the
+request budget by any connect, write or confirm setting. Evidence, measured in `comment-service` (Beads `alaa-4erg4`,
+2026-12-15): ext-amqp 2.1.2 has a fixed AMQP handshake of about 12.01 s; the `iamfarhad/laravel-rabbitmq` connection
+factory retries 3 times with backoff; its `publisher_confirms.timeout` is cast to an integer. One in-request handover
+took about 39 s with a silent broker, and about 81 s in the original bug, against a 70 s request budget. For a cache flush,
+`/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`, section *Freshness rule*, states what to do.
+
 **The row's public id is the idempotency key presented to the provider**, unchanged across every retry of
 that send. A key derived from request content — recipient plus template plus body — collides between two
 legitimate sends and suppresses the second one, which on an OTP path means a user who asked twice receives

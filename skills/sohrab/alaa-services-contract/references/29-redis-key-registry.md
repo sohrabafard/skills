@@ -127,6 +127,11 @@ write path in that service:
 decision, or `none`. `/alaa-data-layer` `references/40-redis-verification-and-anti-patterns.md`, section *Changes that wait
 for the TTL*, decides which change may wait.
 
+**On a failed flush, every row accepts a stale answer until its TTL ends** (owner, 2026-12-15, `comment-service` Beads
+`alaa-4erg4`). The service logs the failure, and no job repeats the flush. A row whose TTL is above its *Allowed delay*
+names its retried delivery in its service note instead. `/alaa-data-layer`
+`references/40-redis-verification-and-anti-patterns.md`, section *Freshness rule*, owns this choice.
+
 Write each key template in full, so that a search for a key finds its row. A cached answer without tags has its row in
 *Key templates*.
 
