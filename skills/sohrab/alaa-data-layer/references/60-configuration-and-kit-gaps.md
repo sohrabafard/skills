@@ -24,7 +24,7 @@ is `/alaa-reliability-sla`. This file states keys and defaults only.
 |---|---|---|---|
 | `REDIS_DIAL_TIMEOUT` | `1s` | key exists; same default | nothing |
 | `REDIS_CALL_TIMEOUT` (read, write, pool wait) | `20s` | key exists; default and maximum are `10s` | file a kit change request for the default and the maximum |
-| the cache wait and the cache pause | `10s` and `30s` | no key; `TagsConfig.ReadBudget` and `TagsConfig.FailureBackoff` take a value from the service | file a kit change request for the two keys; until then the service reads its own keys |
+| the cache wait and the cache pause | `5s` and `30s` | no key; `TagsConfig.ReadBudget` and `TagsConfig.FailureBackoff` take a value from the service | file a kit change request for the two keys; until then the service reads its own keys |
 | `REDIS_MAX_RETRIES` | `-1` (disabled) | key exists; same default | nothing |
 | `REDIS_POOL_SIZE` | `32` | key exists; same default | nothing |
 | `PG_STATEMENT_TIMEOUT` | `30s` on the runtime lane, `0` on the migrate lane | absent; `pgkit` sets no `statement_timeout` anywhere | file a kit change request |

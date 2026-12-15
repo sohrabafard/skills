@@ -30,7 +30,7 @@ request wait; it defines no job expiry, broker TTL, or record retention and adds
   operational alike. The value is a positive integer count of milliseconds remaining.
 - `GATEWAY_REQUEST_DEADLINE_MS` controls the gateway's total HTTP budget. Its default and minimum are
   `max(90000 ms, authorization-path minimum budget + longest routed backend HTTP budget)`. The authorization path keeps its
-  `30000 ms` budget.
+  `30000 ms` budget, so the default backend budget gives `100000 ms`.
   Authorization runs before the product backend, so these budgets add rather than overlap.
   The authorization path is Gateway -> authz-sidecar -> authz-openfga. Preserve larger explicit runtime
   values; align any configured value below this minimum during adoption.
@@ -72,7 +72,7 @@ A service receiving `X-Request-Deadline-Ms` does four things, in this order:
    received unchanged restarts the budget at every hop, which is the failure this rule exists to prevent.
 
 **Without a valid header, a backend uses its environment-configurable default total HTTP budget:**
-`60000 ms` for public and trusted-internal product routes. Reuse an appropriate existing env key; expose
+`70000 ms` for public and trusted-internal product routes. Reuse an appropriate existing env key; expose
 one when absent. Preserve explicit runtime overrides and deliberately align old configured defaults during
 adoption. `/api/ready` retains its `5000 ms` fallback; document route-specific budgets in the route definition.
 
@@ -80,38 +80,45 @@ A valid incoming remaining budget takes precedence over the fallback, subject to
 Never extend a shorter incoming deadline or restart it at another hop. A backend env key controls its own
 handler budget, never the gateway-owned edge deadline.
 
-Authority: owner-ratified decision `alaa-uk1m`, 2026-11-05, including its Gateway HTTP budget amendment. The owner raised
-the product default from `30000 ms` to `60000 ms` on 2026-12-15, and the gateway minimum follows from the formula above.
+Authority: owner-ratified decision `alaa-uk1m`, 2026-11-05, including its Gateway HTTP budget amendment. On 2026-12-15 the
+owner raised the waits inside one request. The product default of `70000 ms` is derived from them by rule 1 of *The waits inside
+one request*, and the gateway value follows from the formula above.
 This replaces the earlier backend and gateway HTTP defaults. It does not change dependency, connect, query,
 or PgBouncer queue timeouts, and establishes no new database-acquisition guarantee.
 
 ### The waits inside one request
 
-Owner decision, 2026-12-15. Every value is a fixed number from env. Do not derive a value from the time that is left in
-a request; the clamp of step 2 above already shortens a wait at run time.
+The owner decided the Redis waits and the flush attempts on 2026-12-15; the total is derived by rule 1. Every value is a
+fixed number from env. Do not derive a value from the time that is left in a request; the clamp of step 2 above already
+shortens a wait at run time.
 
 | Wait | Default |
 |---|---|
-| Total HTTP budget of a product request | `60000 ms` |
+| Total HTTP budget of a product request | `70000 ms`, derived |
 | One Redis command that is not a cache read or a cache flush | `20000 ms` |
-| Redis wait of one cache read, store or flush attempt | `10000 ms` |
+| Cache wait: Redis wait of one cache read, store or flush attempt | `5000 ms` |
+| Attempts of one cache flush, in Go and in Laravel | 3 |
 | Pause in which a process skips the cache after a Redis failure | `30000 ms` |
 | Connection to Redis | `1000 ms` |
 
 An explicit shorter bound of one dependency stays, such as the decision cache of `authz-sidecar`.
 
 The service refuses to start when its own values break rule 1, 2 or 3, and a test proves each refusal. The release render of
-the gateway and of deploy checks rules 4 and 5, also with a test.
+the gateway and of deploy checks rules 4, 5 and 6, also with a test.
 
-1. Redis command + cache read + PostgreSQL acquire budget (*Pool wait*) + `10000 ms` for the query and the response is at most
-   the total HTTP budget.
+1. Redis command + (1 + flush attempts) x cache wait + PostgreSQL acquire budget (*Pool wait*) + `10000 ms` for the query and
+   the response is at most the total HTTP budget. With the defaults, 20 + 20 + 20 + 10 = 70 s. The attempts bound the whole
+   flush, whatever the number of commands that its keys need.
 2. The cache pause is at least three times the cache wait. Otherwise a silent Redis keeps each worker waiting for most of the
    outage.
 3. The HTTP write timeout of the server is above the total HTTP budget, so that a late request can still send its error.
 4. The gateway budget of a route is at least the authorization-path budget plus the backend budget.
 5. The backend budget is at most the termination grace period minus the `preStop` sleep.
+6. The gateway hard stop is at least its longest route budget, so that a drain cuts no request that is still inside its budget
+   (owner, 2026-12-15).
 
-Rule 1 covers one ordinary Redis command. A request that runs several of them against a silent Redis can end at its deadline.
+Rule 1 covers one ordinary Redis command, one cache read and one flush. A request that runs more of them against a silent Redis
+can end at its deadline.
 `95-fleet-conformance.md` records which tools already accept these values.
 
 ### The observable
