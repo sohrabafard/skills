@@ -37,7 +37,7 @@ with the registered routing key. The receiver owns the
 queue, work admission, retries, dead-lettering, and draining. A publisher confirm establishes broker
 acceptance. The receiver owns the outcome of the requested work.
 
-In the paused `notification` design, requesting an OTP pattern send was a command. The receiver owned
+In the retired `notification` design, requesting an OTP pattern send was a command. The receiver owned
 `notification.commands` and its queue `notification.command.sms.send_pattern.v1`, bound by the routing
 key `sms.send_pattern.v1`. Use [the Auth notification contract](27-notification-service-contract.md) for
 current notification ownership. The mirror case is an event: `auth.session.created.v1` states a fact
@@ -355,8 +355,8 @@ user-facing login path with no broker between them, so a Mediana outage is an `a
 
 ## `notification` and `notif`
 
-`notification` is a Laravel service and is the live owner of every command queue above. `notif` is a Go
-service built on the `alaa-go-chi` kit and is its intended successor once the kit stabilises.
+The `notification` repository is retired and `notif` remains paused. Their queue entries and the migration
+plan below are historical. Route new delivery work to `auth` per `27-notification-service-contract.md`.
 
 - `notif` is not live. Its repository is a scaffold: its own `docs/BIG_PICTURE.md` marks domain behaviour,
   storage, queues, and route families as unconfirmed until implemented, and no Go file declares a queue.

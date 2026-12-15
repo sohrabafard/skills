@@ -63,7 +63,7 @@ Use this file to choose the smallest reference file that owns the rule you need.
   - Read `26-request-time-authorization-openfga.md`; pair with `/alaa-trust-gateway-auth`, `/alaa-haproxy`, and `/openfga`.
 - `Mode E++ - Notification cross-service contract`
   - Use when adding or changing OTP, a manual or system campaign, a producer, or a notification template, audience, priority, or stop control.
-  - Read `27-notification-service-contract.md` for Auth ownership, campaign reuse, and the paused `notification` contract. Pair with `/alaa-async-messaging` for broker delivery, `/alaa-laravel-job-rabbitmq` for Laravel jobs, `/alaa-golang` for Go producers, and `/alaa-observability-soc` for correlation.
+  - Read `27-notification-service-contract.md` for Auth ownership, campaign reuse, and the retired `notification` contract. Pair with `/alaa-async-messaging` for broker delivery, `/alaa-laravel-job-rabbitmq` for Laravel jobs, `/alaa-golang` for Go producers, and `/alaa-observability-soc` for correlation.
 - `Mode F - Frontend coding contract`
   - Use when frontend or host-app code consumes the `@alaa/*` SDK packages, or when building/consuming Page Kit, UI Kit, app-shell, or widgets: which package to import, app-versus-SDK responsibility for trusted headers/token/refresh, public correlation headers, UI capability hints and permission-driven rendering, props-in/events-out widget contracts, three-layer data flow, dist-only package boundaries, or island isolation.
   - Read `60-frontend-sdk-consumption-contract.md` for SDK consumption and `65-frontend-page-kit-and-widgets-contract.md` for Page Kit/widgets; pair with `/alaa-frontend-developer`, `/alaa-mono-package`, and `/alaa-security-review`.

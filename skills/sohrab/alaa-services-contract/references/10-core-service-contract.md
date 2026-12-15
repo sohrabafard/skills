@@ -23,7 +23,6 @@ Rules:
 | `entitlement-api` | normalized authorization business truth; its in-service `reflector` role is the derived OpenFGA tuple writer (D-AP-12) | other services must not treat OpenFGA tuples as the source of truth for business grants, and must not call OpenFGA; the `reflector` is the approved exception |
 | `authz-openfga` | canonical model, contracts and derived OpenFGA graph | business grants remain entitlement-api-owned |
 | `authz-sidecar` | request-time authorization runtime for gateway-protected route families | emit decision evidence, propagate trace context, and keep route-time decisions separate from service business authorization |
-| `notification` | in-development notification service and delivery workflows | converge on this contract before production readiness, including exception evidence when Sentry is absent |
 
 Components currently under evaluation but expected to follow this contract where relevant:
 - `notification-core`
@@ -41,7 +40,7 @@ Rules:
 Rules:
 - Derive the `service` field from `APP_NAME` or an equivalent service-level config.
 - Keep it stable and machine-readable.
-- Use the actual Ala service identifier such as `auth`, `content`, `comment`, `ticket`, `gateway`, `entitlement-api`, `authz-sidecar`, `notification`, or `wa`.
+- Use the actual Ala service identifier such as `auth`, `content`, `comment`, `ticket`, `gateway`, `entitlement-api`, `authz-sidecar`, or `wa`.
 - Do not return framework or runtime names such as `Laravel`, `Go`, `Node`, or `PHP`.
 - Do not decorate the value with environment or version strings.
 

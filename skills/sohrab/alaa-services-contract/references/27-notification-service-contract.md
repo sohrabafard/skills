@@ -7,12 +7,13 @@ Use this reference for notification ownership, OTP, manual and system campaigns,
 Until the owner re-plans it, the `auth` service owns notification delivery for the fleet: `auth` = auth +
 profile + notif. It runs the SMS (Magfa, Mediana) and Bale (Safir) provider adapters, the OTP channel fan-out
 and fallback, and the admin messaging surface (`/api/v3/admin/messaging`, a multi-channel back-office API; the
-`/admin/sms/campaigns` routes, `SMS_CAMPAIGN_*` codes and `auth.sms.*` purposes were removed in auth contract 9.0.0). The `notification` and `notif` repositories stay paused
+`/admin/sms/campaigns` routes, `SMS_CAMPAIGN_*` codes and `auth.sms.*` purposes were removed in auth contract 9.0.0).
+The `notification` repository is retired. The `notif` repository remains paused
 (`05-scope-service-modes-and-auth-routing.md`); do not route new delivery work to them. A new channel, a
 back-office send API, or a producer integration is designed and built in `auth`, with its contract pack in
 `auth/docs/contracts/auth`. Splitting notification out of `auth` is a possible later re-plan, not current work;
 the Milestone 1 priority is completing the rest of the fleet. The `notification.commands` ingress below
-describes the paused repository and is `reserved` until then. Provider mechanics: `33-outbound-messaging-provider-contract.md`.
+is historical and remains `reserved`. Provider mechanics: `33-outbound-messaging-provider-contract.md`.
 
 ## Auth notification lanes
 
@@ -63,9 +64,9 @@ describes the paused repository and is `reserved` until then. Provider mechanics
   Wait for the approved artifacts before integrating a producer. Keep real sending disabled until
   separately approved.
 
-## Paused `notification` repository contract
+## Retired `notification` repository contract
 
-Use the following sections only for the paused service's existing contract and reserved plans.
+Use the following sections only as historical context for the retired service.
 The `notification` repository owns `<repo>/docs/async-contracts.md` and
 `<repo>/docs/list_of_channels.md`. Its source wins disagreements about that historical interface.
 The command ingress is implemented there. Per-producer onboarding, the audience-resolution bridge,

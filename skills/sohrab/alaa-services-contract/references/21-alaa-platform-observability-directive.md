@@ -69,7 +69,6 @@ truth wins over this table.
 | `authz-openfga` | OpenFGA engine: native Prometheus metrics and JSON logs. Re-check native OTLP/gRPC trace export in `<repo>/docker-compose.yml`. |
 | `wa` (ingest) | Vector plus ClickHouse ingestion runtime. Canonical routes are `POST /wa/ingest/v1/events` and `GET /health`; trusted headers include `X-Project-Id`, `X-Request-Id`, and optional `X-User-Id`. Apply Vector pipeline rules, not Laravel middleware rules. Its metric names are its own `alaa_wa_*` contract, registered in `24-metric-registry.md`. |
 | `wa` (`wa-api`) | Go service on the `alaa-go-chi` kit in the same repository, behind the gateway: the reports read API with `/api/health` and `/api/ready`. Apply the Go kit rules, not the Vector rules. |
-| `notification` | In-development Laravel service. It already uses `X-Request-Id`, `traceparent`, request observability middleware, and Sentry scaffolding, and must converge on the full contract before production readiness. |
 | `assessment` | Retired. See `05-scope-service-modes-and-auth-routing.md`. |
 
 Rules:

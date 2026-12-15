@@ -14,7 +14,7 @@ cover at all: `notification` and `notif`. Findings from it are marked *second pa
 evidence; they resolve several rows the first survey left UNDETERMINED and overturn one of its readings. The
 second pass recorded no commit SHAs, so its findings are dated rather than pinned.
 
-**Amended 2026-11-04.** Rows for paused services are historical; see "Paused and retired services" in `05-scope-service-modes-and-auth-routing.md`.
+**Amended 2026-11-04 and 2026-12-16.** Rows for paused and retired services are historical. See "Paused and retired services" in `05-scope-service-modes-and-auth-routing.md`.
 
 **This snapshot goes stale.** It was produced from a survey of seven repositories at the commits below and
 is accurate to nothing else. A conformance claim here that contradicts the repository in front of you means

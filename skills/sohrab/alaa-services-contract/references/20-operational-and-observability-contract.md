@@ -253,7 +253,7 @@ including nested objects, and carries exactly these fields:
 | `payload` | yes | JSON object carrying the fact's own fields |
 
 Rules:
-- The reserved command envelope in the paused `notification` contract shares these field names,
+- The reserved command envelope in the retired `notification` contract shares these field names,
   except for `project_id` and `aggregate_*`. Use [the notification contract](27-notification-service-contract.md)
   to distinguish that reserved envelope from the Auth system campaign target.
 - `event_id`, `event_name`, `event_type`, `event_version`, `payload_version`, `producer`, `actor`,
