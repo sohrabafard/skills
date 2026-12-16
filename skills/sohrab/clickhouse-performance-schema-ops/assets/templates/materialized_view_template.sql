@@ -19,7 +19,10 @@ CREATE TABLE IF NOT EXISTS <database>.<rollup_table>
 )
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(bucket)
-ORDER BY (<tenant_column>, bucket, <dimension_column>);
+ORDER BY (<tenant_column>, bucket, <dimension_column>)
+-- Size this window for the target's own retry traffic. A source window alone
+-- can leave countMerge doubled after replay (references/30-ingest-and-parts.md).
+SETTINGS non_replicated_deduplication_window = <target_insert_count_over_retry_horizon>;
 
 -- 2) Pause and drain the source writer before creating the live view. Keep it
 --    paused through backfill and parity. For online backfill, add and prove
@@ -38,8 +41,8 @@ SELECT
     <dimension_column>,
     countState() AS events,
     -- uniqExactState over the per-event identifier, not countState, wherever an
-    -- exact count is claimed: a retried insert against a non-replicated table
-    -- duplicates rows, and the view re-fires on the duplicate block
+    -- exact count is claimed: a retry outside the window can
+    -- duplicate a block even when the table deduplicates recent retries
     -- (references/30-ingest-and-parts.md).
     uniqExactState(<event_id_column>) AS unique_events
 FROM <database>.<source_table>

@@ -36,7 +36,7 @@ SELECT
     count() AS active_parts,
     sum(rows) AS rows,
     formatReadableSize(sum(bytes_on_disk)) AS bytes_on_disk,
-    min(rows) AS smallest_part_rows
+    min(system.parts.rows) AS smallest_part_rows
 FROM system.parts
 WHERE active AND database = '<database>'
 GROUP BY database, table, partition
@@ -49,7 +49,7 @@ SELECT
     toStartOfMinute(event_time) AS minute,
     count() AS inserted_parts,
     sum(rows) AS rows,
-    round(sum(rows) / count()) AS rows_per_part
+    round(sum(system.part_log.rows) / count()) AS rows_per_part
 FROM system.part_log
 WHERE event_type = 'NewPart'
   AND database = '<database>' AND table = '<table>'
@@ -120,7 +120,7 @@ GROUP BY normalized_query_hash;
 SELECT
     event_time, exception_code, exception, substring(query, 1, 300) AS query
 FROM system.query_log
-WHERE type != 'QueryFinish' AND event_time > now() - INTERVAL 1 HOUR
+WHERE type IN ('ExceptionBeforeStart', 'ExceptionWhileProcessing') AND event_time > now() - INTERVAL 1 HOUR
 ORDER BY event_time DESC
 LIMIT 50;
 
@@ -140,15 +140,15 @@ ORDER BY table, active DESC;
 -- Compression achieved per column: a wide String where a LowCardinality belongs
 -- shows up here first.
 SELECT
-    name,
+    column AS name,
     type,
-    formatReadableSize(sum(data_compressed_bytes)) AS compressed,
-    formatReadableSize(sum(data_uncompressed_bytes)) AS uncompressed,
-    round(sum(data_uncompressed_bytes) / nullIf(sum(data_compressed_bytes), 0), 1) AS ratio
+    formatReadableSize(sum(column_data_compressed_bytes)) AS compressed,
+    formatReadableSize(sum(column_data_uncompressed_bytes)) AS uncompressed,
+    round(sum(column_data_uncompressed_bytes) / nullIf(sum(column_data_compressed_bytes), 0), 1) AS ratio
 FROM system.parts_columns
 WHERE active AND database = '<database>' AND table = '<table>'
-GROUP BY name, type
-ORDER BY sum(data_compressed_bytes) DESC;
+GROUP BY column, type
+ORDER BY sum(column_data_compressed_bytes) DESC;
 
 -- ---------------------------------------------------------------------------
 -- Schema drift: does the deployed table still match the DDL file?
@@ -184,7 +184,9 @@ ORDER BY absolute_delay DESC;
 SELECT name, value, changed, description
 FROM system.settings
 WHERE name IN (
-    'max_execution_time', 'max_result_rows', 'result_overflow_mode',
+    'to_start_of_interval_preserves_argument_type', 'join_algorithm',
+    'query_plan_optimize_join_order_algorithm', 'use_columns_cache',
+    'allow_experimental_shuffle_query', 'max_execution_time', 'max_result_rows', 'result_overflow_mode',
     'timeout_overflow_mode', 'readonly', 'async_insert', 'wait_for_async_insert',
     'deduplicate_insert', 'deduplicate_blocks_in_dependent_materialized_views',
     'insert_quorum', 'insert_quorum_parallel', 'select_sequential_consistency'

@@ -15,4 +15,4 @@ Match the situation you are in, read that one file, and return.
 | decide what a service returns while ClickHouse is unreachable or a query trips `max_execution_time` or `max_result_rows`, or pick a readiness severity for the ClickHouse check | `70-failure-and-degradation.md` |
 | ship a ClickHouse change and must state what proves it | `80-proof-and-validation.md` |
 | connect a Vector sink, a Go service or a PHP service, or set an endpoint, credential, grant, timeout, pool bound, or per-query limit | `85-access-and-configuration.md` |
-| choose a release, plan an upgrade past the floor, write for a server that runs a later release, or repeat a version-sensitive claim, a setting name or a default value | `90-source-map.md` |
+| choose a release, migrate from 26.8, check DHI startup or 26.11 features, plan a later upgrade, write for a server that runs a later release, or repeat a version-sensitive claim, a setting name or a default value | `90-source-map.md` |

@@ -62,6 +62,9 @@ rows or leaves the rollups out of step with them.
   `MergeTree` table with a window deduplicated on the floor binary. An asynchronous insert into such
   a table is unverified (`90-source-map.md`), and async inserts are the default; prove it with the
   real writer or have the writer identity insert synchronously.
+- Check each dependent target separately. In the 26.11 replay in `90-source-map.md`, the source
+  kept one row per tenant while the target counted two. A distinct event count hid the error.
+  Compare both counts and additive measures before accepting a retry policy.
 - Size the window to cover every insert into the table over the writer's whole retry horizon,
   buffered replay after an outage included. A retry that arrives after the window closed duplicates.
 - A retry deduplicates only when it repeats the same rows in the same order, with the same block

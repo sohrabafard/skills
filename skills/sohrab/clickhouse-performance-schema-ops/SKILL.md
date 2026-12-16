@@ -1,6 +1,6 @@
 ---
 name: clickhouse-performance-schema-ops
-description: "ClickHouse schema, topology, ingest, query, and operations policy for the Ala fleet on 26.8 LTS. Use when writing or reviewing a CREATE TABLE, ORDER BY, PARTITION BY, engine, or column type; when choosing single-node or Keeper-replicated operation, a Replicated engine, an insert quorum, or a deduplication window; when an insert path makes too many parts, a merge backlog, or duplicate rows on retry; when a query scans far more than it returns, needs FINAL, or must move onto a rollup; when choosing between a materialized view, a projection, a TTL, a mutation, and a partition drop; when a Vector sink, a Go chkit service, or a PHP service connects to ClickHouse or must handle it being unreachable; and when proving a ClickHouse change. Do not use it for Postgres, Redis, or store selection (/alaa-data-layer), Vector transform internals (/vector-rust-observability-pipelines), or SigNoz-owned tables (/alaa-signoz-clickhouse-docs)."
+description: "ClickHouse schema, topology, ingest, query, and operations policy for the Ala fleet targeting 26.11 stable. Use when writing or reviewing a CREATE TABLE, ORDER BY, PARTITION BY, engine, or column type; when choosing single-node or Keeper-replicated operation, a Replicated engine, an insert quorum, or a deduplication window; when an insert path makes too many parts, a merge backlog, or duplicate rows on retry; when a query scans far more than it returns, needs FINAL, or must move onto a rollup; when choosing between a materialized view, a projection, a TTL, a mutation, and a partition drop; when a Vector sink, a Go chkit service, or a PHP service connects to ClickHouse or must handle it being unreachable; and when proving a ClickHouse change. Do not use it for Postgres, Redis, or store selection (/alaa-data-layer), Vector transform internals (/vector-rust-observability-pipelines), or SigNoz-owned tables (/alaa-signoz-clickhouse-docs)."
 ---
 
 # ClickHouse Performance, Schema, Ingest, and Operations
@@ -10,13 +10,10 @@ may read, and what a service does while the analytical store is slow or gone.
 
 ## Version floor
 
-The floor release is recorded in `references/90-source-map.md` under "Release evidence". It is the
-release of the fleet's own ClickHouse infrastructure. An employer's server can run a later stable
-release. Write SQL, settings, defaults, service code and schema that work at the floor and on a
-later release. Rely on no behaviour that only the floor shows; "Releases past the floor" in that
-file records the known differences. The owner supports no server below the floor. Add no
-compatibility branch for an older server. Report a server or an image pin below the floor to its
-owning repository as a defect.
+Use the owner-selected target in `references/90-source-map.md` as the floor for new work.
+Verify the deployed version separately. Report an older server or pin to its owner for migration.
+Do not add an older-server branch. Keep SQL, settings, clients and schema compatible with the
+floor and later releases. Check every intervening release before relying on a version difference.
 
 ## Two audiences, opposite authority
 
